@@ -11,9 +11,10 @@
  *
  * 本模块不读时钟、不访问数据库、不发网络请求；所有时间来自输入，便于穷举测试。
  */
-import type { MomentState, PublishAttemptState } from '../domain/types.js';
-import type { MomentsConfig } from '../config.js';
+
 import { maxSimilarity } from '../brain/similarity.js';
+import type { MomentsConfig } from '../config.js';
+import type { MomentState } from '../domain/types.js';
 import {
   deterministicJitter,
   isQuietHours,
@@ -22,6 +23,15 @@ import {
   timeZoneOffsetMs,
   zonedParts,
 } from '../scheduler/time-policy.js';
+import type {
+  HumanizeAppliedPolicy,
+  HumanizeBlockingReason,
+  HumanizeEvaluation,
+  HumanizeEvaluationInput,
+  HumanizePlan,
+  HumanizePlanInput,
+  HumanizePlanSkipped,
+} from './humanize-policy-types.js';
 import { effectivePublishMode } from './publish-policy.js';
 
 /** 与 decision-engine 保持一致：相似度达到该阈值视为重复内容，不自动发送。 */
@@ -30,117 +40,6 @@ export const HUMANIZE_DUPLICATE_SIMILARITY = 0.72;
 /** 允许拟人化自动发送的任务状态；QUEUED 仅用于“准备失败后重试”。 */
 const HUMANIZE_ALLOWED_STATES: readonly MomentState[] = ['APPROVED', 'QUEUED'];
 
-export interface HumanizeControlState {
-  readonly killSwitch: boolean;
-  readonly paused: boolean;
-}
-
-export interface HumanizeDesktopState {
-  readonly ok: boolean;
-  readonly allowPublish: boolean;
-  readonly wechatInstalled: boolean;
-  readonly wechatReady: boolean;
-  readonly accountId: string | null;
-}
-
-/** 候选：只包含调度器从数据库读取的最小快照，不含正文全文以外的敏感信息。 */
-export interface HumanizeCandidate {
-  readonly taskId: string;
-  readonly state: MomentState;
-  readonly contentHash: string;
-  readonly accountId: string;
-  readonly approvalId: string | null;
-  readonly approvalStatus: string | null;
-  readonly approvalExpiresAt: string | null;
-  readonly approvalContentHash: string | null;
-  /** 仅用于相似度去重；不写入日志/审计。 */
-  readonly text: string;
-  /** 本调度器已自动尝试失败的次数（不是历史发布尝试总数）。 */
-  readonly attempts: number;
-  readonly lastAttemptAt: string | null;
-  readonly lastAttemptState: PublishAttemptState | null;
-}
-
-export interface HumanizeAppliedPolicy {
-  readonly publishMode: string;
-  readonly delaySeconds: readonly [number, number];
-  readonly activeHours: readonly [string, string];
-  readonly minIntervalSeconds: number;
-  readonly jitterSeconds: number;
-  readonly maxPublishAttempts: number;
-  readonly backoffSeconds: readonly [number, number];
-  readonly dailyLimit: number;
-  readonly timeZone: string;
-}
-
-export interface HumanizeBlockingReason {
-  readonly code: string;
-  readonly reason: string;
-  readonly nextEligibleAt: string | null;
-}
-
-export interface HumanizeEvaluationInput {
-  readonly now: Date;
-  readonly config: MomentsConfig;
-  readonly env?: Readonly<Record<string, string | undefined>>;
-  readonly control: HumanizeControlState;
-  readonly desktop: HumanizeDesktopState | null;
-  readonly candidate: HumanizeCandidate;
-  readonly lastPublishedAt: string | null;
-  readonly todayCount: number;
-  readonly recentTexts: readonly string[];
-  readonly publishedContentHashes: readonly string[];
-  readonly random?: () => number;
-}
-
-export interface HumanizeEvaluation {
-  readonly allowed: boolean;
-  readonly code: string;
-  readonly reason: string;
-  readonly reasons: readonly HumanizeBlockingReason[];
-  readonly codes: readonly string[];
-  readonly taskId: string;
-  /** 仅 allowed=true 时有意义：本次计划使用的随机延迟（秒）。 */
-  readonly delaySeconds: number;
-  readonly nextEligibleAt: string | null;
-  readonly appliedPolicy: HumanizeAppliedPolicy;
-}
-
-export interface HumanizePlanSkipped {
-  readonly taskId: string;
-  readonly code: string;
-  readonly reason: string;
-  readonly nextEligibleAt: string | null;
-}
-
-export interface HumanizePlanInput {
-  readonly now: Date;
-  readonly config: MomentsConfig;
-  readonly env?: Readonly<Record<string, string | undefined>>;
-  readonly control: HumanizeControlState;
-  readonly desktop: HumanizeDesktopState | null;
-  readonly lastPublishedAt: string | null;
-  readonly todayCount: number;
-  readonly candidates: readonly HumanizeCandidate[];
-  readonly recentTexts: readonly string[];
-  readonly publishedContentHashes: readonly string[];
-  readonly random?: () => number;
-}
-
-export interface HumanizePlan {
-  readonly allowed: boolean;
-  readonly taskId: string | null;
-  readonly code: string;
-  readonly reason: string;
-  readonly delaySeconds: number;
-  readonly nextEligibleAt: string | null;
-  readonly evaluation: HumanizeEvaluation | null;
-  readonly skipped: readonly HumanizePlanSkipped[];
-}
-
-// ---------------------------------------------------------------------------
-// 配置快照与随机/时间工具
-// ---------------------------------------------------------------------------
 
 export function appliedHumanizePolicy(
   config: MomentsConfig,
@@ -276,9 +175,6 @@ export function nextTimeEligibleAt(
   return next;
 }
 
-// ---------------------------------------------------------------------------
-// 候选评估
-// ---------------------------------------------------------------------------
 
 function parseIso(value: string | null): number | null {
   if (value === null) return null;
@@ -493,3 +389,5 @@ export function planHumanizeTick(input: HumanizePlanInput): HumanizePlan {
     skipped,
   };
 }
+
+export type { HumanizeAppliedPolicy, HumanizeBlockingReason, HumanizeCandidate, HumanizeControlState, HumanizeDesktopState, HumanizeEvaluation, HumanizeEvaluationInput, HumanizePlan, HumanizePlanInput, HumanizePlanSkipped } from './humanize-policy-types.js';

@@ -109,7 +109,7 @@ export class HttpDesktopExecutor implements DesktopExecutor {
         uiaAvailable: false,
         allowPublish: false,
         mode: 'PREPARE_ONLY',
-        message: '插件未启用桌面连接（desktopExecutor.enabled=false）；请在设置 → 桌面执行器连接中启用。EXE 内置服务可能已正常运行，这不是管理员权限错误。',
+        message: '插件未启用桌面连接（desktopExecutor.enabled=false）；请在设置 → 桌面执行器连接中启用。启动内置执行器后可验证并启用连接。',
       };
     }
     try {
@@ -162,10 +162,11 @@ export class HttpDesktopExecutor implements DesktopExecutor {
   }
 
   async prepare(request: DesktopPrepareRequest): Promise<DesktopPrepareResult> {
-    const raw = await this.call<RawPrepareResponse>('/moments/prepare', {
-      method: 'POST',
-      body: JSON.stringify(request),
-    });
+    const raw = await this.call<RawPrepareResponse>(
+      '/moments/prepare',
+      { method: 'POST', body: JSON.stringify(request) },
+      Math.max(this.config.timeoutMs, 120_000),
+    );
     if (raw.errorCode !== null && raw.errorCode !== undefined) {
       return {
         ok: false,

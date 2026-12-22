@@ -1,6 +1,6 @@
 import type { DesktopExecutor, WeChatAgentAdapter } from '../types.js';
 
-/** Geometry cannot read wxid. Use a freshly verified Reader/Hook identity, never a static config fallback. */
+/** A verified desktop account takes precedence; older deployments can supply a live Reader identity. */
 export function withVerifiedWechatAccount(
   desktop: DesktopExecutor,
   wechat: WeChatAgentAdapter | null,

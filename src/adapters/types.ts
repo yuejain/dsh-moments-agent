@@ -38,6 +38,7 @@ export interface LlmMessage {
 }
 
 export interface LlmRequest {
+  readonly creativePrompt?: string;
   readonly system?: string;
   readonly messages: readonly LlmMessage[];
   readonly temperature?: number;
@@ -219,10 +220,12 @@ export interface ImageGenerationRequest {
   readonly negativePrompt: string;
   readonly aspectRatio: string;
   readonly resolution: string;
+  readonly maxUsd?: number;
   readonly referenceImages: readonly string[];
   readonly styleProfile: string;
   readonly privacyLevel: 'public' | 'private';
-  readonly targetProvider: ImageProviderKind;
+  /** 省略时由路由按配置顺序选择，显式指定时只使用该通道。 */
+  readonly targetProvider?: ImageProviderKind;
   readonly maxAttempts: number;
   readonly signal?: AbortSignal;
 }

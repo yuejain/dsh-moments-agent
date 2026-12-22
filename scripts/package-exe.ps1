@@ -6,9 +6,13 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $root '.tmp\exe-build-env\Scripts\python.exe'
 if (-not (Test-Path -LiteralPath $python)) { throw 'Create .tmp/exe-build-env and install scripts/exe-requirements.txt first.' }
+& (Join-Path $PSScriptRoot 'build-focus-guard.ps1')
+if ($LASTEXITCODE -ne 0) { throw 'Native focus guard build failed.' }
 & $python -m PyInstaller --noconfirm --distpath (Join-Path $root 'release') --workpath (Join-Path $root '.tmp\exe-build') (Join-Path $PSScriptRoot 'moments-client.spec')
 if ($LASTEXITCODE -ne 0) { throw 'EXE build failed.' }
-$destination = Join-Path $root 'release\DSH-Moments-Client-1.2.3-win64-exe'
+$version = & $python (Join-Path $root 'client\version.py')
+if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid client version.' }
+$destination = Join-Path $root "release\DSH-Moments-Client-$version-win64-exe"
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $destination -Force
 New-Item -ItemType Directory -Path (Join-Path $destination 'client') -Force | Out-Null
 # Relative paths are resolved against the EXE directory when frozen. The first-run

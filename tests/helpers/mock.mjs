@@ -295,11 +295,11 @@ export class MockWechat {
 }
 
 /** 构造一条 Reader 纯文本消息（时间使用相对现在，保证在保留期内）。 */
-export function chatMessage({ talker = 'group_a', senderWxid, senderName, text, minutesAgo = 0, isSelf = false }) {
+export function chatMessage({ talker = 'group_a', senderWxid, senderName, text, minutesAgo = 0, isSelf = false }, now = Date.now()) {
   return {
     talker,
     messageId: `msg-${senderWxid}-${minutesAgo}-${Math.random().toString(16).slice(2, 8)}`,
-    sentAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(),
+    sentAt: new Date(now - minutesAgo * 60_000).toISOString(),
     senderWxid,
     senderName,
     text,
@@ -355,7 +355,7 @@ export function deepMerge(base, overrides) {
 export async function createTestContext(options = {}) {
   const dir = mkdtempSync(path.join(tmpdir(), 'moments-test-'));
   const dbPath = path.join(dir, 'moments.sqlite');
-  const store = await MomentsStore.open(dbPath);
+  const store = await MomentsStore.open(dbPath, { now: options.clock });
   const config = parseConfig(makeConfig(options.config ?? {}));
   const llm = options.llm ?? new MockLlm();
   const channel = options.channel ?? new MockOwnerChannel();

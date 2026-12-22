@@ -31,7 +31,7 @@
 | Electron / 自带 Node | 44.7.0 / v24.21.0 | `D:\dsh\version`、bundled `node.exe --version` |
 | PATH Node / npm | v24.14.1 / 11.11.0 | `node --version`、`npm --version` |
 | 安装时间 | 2026-10-23 16:00:56（LastWriteTime） | `Get-Item D:\dsh\resources\app.asar` |
-| profile 补丁条目 | `dsh-moments-agent`，`enabled: true`，dataDir `data`，admin 18766，llm `deepseek-account/deepseek-flash` | `C:\Users\10575\.dsh\profiles\desktop\cordis.patch.yml:32-77`（只读） |
+| profile 补丁条目 | `dsh-moments-agent`，`enabled: true`，dataDir `data`，admin 18766，llm `deepseek-account/deepseek-flash` | `C:\Users\<user>\.dsh\profiles\desktop\cordis.patch.yml:32-77`（只读） |
 | 活体 Host 条目 | `include:dsh-moments-agent`（patchId 匹配），`Config` 投影 `status:"absent"`（插件未导出 schemastery Config，自行 `parseConfig` 校验，rc.3 允许） | `cordis_inspect_query(host, Config, listConfigs, name="dsh-moments-agent")` |
 
 详见 `evidence/compat-rc3/environment-identity.md`。

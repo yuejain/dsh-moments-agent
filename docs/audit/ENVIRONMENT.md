@@ -61,7 +61,7 @@ python3.12 内置: pywinauto/uiautomation/comtypes/pyautogui/win32gui -> False
 |---|---|---|---|
 | `node` | 系统安装的 Node | **v24.14.1**（npm 11.11.0） | 与 DSH 自带 24.21.0 不同；插件代码若被 shell 直接 `node` 加载会与 Host 模块解析不一致 |
 | `pnpm` | 未找到（`Get-Command pnpm` 空） | — | 必须用自带 `pnpm.cjs` + 自带 node |
-| `python` | `C:\Users\10575\AppData\Local\hermes\hermes-agent\venv\Scripts\python.exe` | **Python 3.11.2** | 不是 DSH 的 3.12.14；GUI 依赖也都不在该 venv |
+| `python` | `C:\Users\<user>\AppData\Local\hermes\hermes-agent\venv\Scripts\python.exe` | **Python 3.11.2** | 不是 DSH 的 3.12.14；GUI 依赖也都不在该 venv |
 | `python`（py launcher） | Python 3.11 + uv 的 CPython 3.12.13 | 3.11 / 3.12.13 | 均非 DSH 自带 3.12.14 |
 | `git` | `C:\Program Files\Git\...` | 2.39.2.windows.1 | 可用 |
 
@@ -69,12 +69,12 @@ python3.12 内置: pywinauto/uiautomation/comtypes/pyautogui/win32gui -> False
 
 ## 5. 环境变量（DSH profile 启动的 shell 内）
 
-实测存在：`DSH_HOME=C:\Users\10575\.dsh`、`DSH_PROFILE=desktop`、`DSH_PROFILE_DIR=C:\Users\10575\.dsh\profiles\desktop`、`DSH_SESSION_ID=65f8c158-...`、`DSH_SHELL=1`、`DSH_WEB_URL=http://127.0.0.1:53796`、`ELECTRON_RUN_AS_NODE=1`、`HERMES_HOME=C:\Users\10575\AppData\Local\hermes`。
+实测存在：`DSH_HOME=C:\Users\<user>\.dsh`、`DSH_PROFILE=desktop`、`DSH_PROFILE_DIR=C:\Users\<user>\.dsh\profiles\desktop`、`DSH_SESSION_ID=65f8c158-...`、`DSH_SHELL=1`、`DSH_WEB_URL=http://127.0.0.1:53796`、`ELECTRON_RUN_AS_NODE=1`、`HERMES_HOME=C:\Users\<user>\AppData\Local\hermes`。
 未设置：`DSH_DESKTOP_NODE_EXECUTABLE`（`bin\node.cmd` 依赖它，直接调用会失败，应改用自带 runtime 绝对路径）。
 
 ## 6. profile 与已装插件
 
-- profile 目录：`C:\Users\10575\.dsh\profiles\desktop`
+- profile 目录：`C:\Users\<user>\.dsh\profiles\desktop`
 - `package.json` 依赖：`@deepseek-ai/dsh-subagent-codex@0.2.1-rc.2`、`dsh-posterflow-ai@github:Something11235/dsh-posterflow-ai`、`dsh-whale-widget@github:MeteorNOX/DeepSeek-Balance-Whale-Widget`
 - `dsh.profile.bundles`（9 个）：`@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-web-app`、`@deepseek-ai/dsh-experimental-agent-team-profile`、`@deepseek-ai/dsh-experimental-inspector-profile`、`@deepseek-ai/dsh-experimental-terminal-bundle`、`@deepseek-ai/dsh-experimental-plugin-market-bundle`、`@deepseek-ai/dsh-subagent-codex`、`dsh-whale-widget`、`dsh-posterflow-ai`
 - profile 自身 patch：`cordis.patch.yml`（4 行 override：`agent-default-model` = deepseek-account/deepseek-flash/reasoningEffort high；`ui-settings-account`；`ui-chat`；`ui-settings`）
@@ -136,7 +136,7 @@ console.log(db.prepare('select a from t').get()) // [Object: null prototype] { a
 | 运行状态 | **未运行**（无 `Weixin`/`WeChat` 进程） | `Get-Process` |
 | 旧版残留 | 卸载注册表项 `微信 3.8.0.41` 指向 `D:\tencent\WeChat\WeChat.exe`，但该 exe 与目录内容缺失（空目录） | Uninstall 注册表 + `Test-Path` |
 | 注册表 | `HKCU:\SOFTWARE\Tencent\WeChat`、`HKCU:\SOFTWARE\Tencent\Weixin` 均存在 | `Test-Path` |
-| 用户数据 | `C:\Users\10575\Documents\WeChat Files`（含 `<本机账号已脱敏>`、`<本机账号已脱敏>`）；`%APPDATA%\Tencent\xwechat` | `Get-ChildItem` |
+| 用户数据 | `C:\Users\<user>\Documents\WeChat Files`（含 `<本机账号已脱敏>`、`<本机账号已脱敏>`）；`%APPDATA%\Tencent\xwechat` | `Get-ChildItem` |
 | Appx | 无微信 UWP 包 | `Get-AppxPackage` 无匹配 |
 
 > 结论：**微信已安装（Weixin 4.1.15.13），但审计时未运行**。4.x 与旧 3.8 的注册表/目录并存，任何自动化必须先按 exe 实际路径与版本判定，不能依赖卸载项。

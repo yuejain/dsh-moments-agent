@@ -14,13 +14,11 @@ from __future__ import annotations
 import logging
 import os
 import threading
-from dataclasses import dataclass, field
 from typing import Any, Mapping
-
 from .account_guard import AccountGuard
 from .config import (
-    ExecutorError,
     ExecutorConfig,
+    ExecutorError,
     Verification,
     WechatStatus,
     ensure_directory_under,
@@ -30,92 +28,12 @@ from .config import (
     safe_filename_component,
     utc_now_iso,
 )
+from .editor_operation import PrepareOutcome, PreparedSnapshot, PublishOutcome, quiet_operation
 from .moments_verifier import MomentsVerifier
 from .wechat_driver import PublishAttemptError, WechatDriver
 
+
 _LOGGER = logging.getLogger("dsh_moments.desktop.editor")
-
-
-@dataclass
-class PreparedSnapshot:
-    """prepare 成功后保存在内存里的审批快照，publish 前必须与编辑器内容一致。"""
-
-    task_id: str
-    attempt_id: str
-    text: str
-    image_count: int
-    visibility: str
-    content_hash: str
-    account_id: str
-    screenshot_path: str | None
-    prepared_at: str
-    asset_paths: tuple[str, ...] = ()
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "taskId": self.task_id,
-            "attemptId": self.attempt_id,
-            "text": self.text,
-            "imageCount": self.image_count,
-            "visibility": self.visibility,
-            "contentHash": self.content_hash,
-            "accountId": self.account_id,
-            "screenshotPath": self.screenshot_path,
-            "preparedAt": self.prepared_at,
-        }
-
-
-@dataclass
-class PrepareOutcome:
-    """POST /moments/prepare 的结果；字段名与协议一致（camelCase 在 to_dict）。"""
-
-    ok: bool = False
-    prepared: bool = False
-    screenshot_path: str | None = None
-    text_matched: bool = False
-    image_count: int = 0
-    warnings: list[str] = field(default_factory=list)
-    error_code: str | None = None
-    message: str = ""
-    snapshot: PreparedSnapshot | None = None
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "ok": self.ok,
-            "prepared": self.prepared,
-            "screenshotPath": self.screenshot_path,
-            "textMatched": self.text_matched,
-            "imageCount": self.image_count,
-            "warnings": list(self.warnings),
-            "errorCode": self.error_code,
-            "message": self.message,
-        }
-
-
-@dataclass
-class PublishOutcome:
-    """POST /moments/publish 的结果。"""
-
-    ok: bool = False
-    submitted: bool = False
-    verified: bool = False
-    uncertain: bool = False
-    screenshot_path: str | None = None
-    verification: Verification | None = None
-    error_code: str | None = None
-    message: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        return {
-            "ok": self.ok,
-            "submitted": self.submitted,
-            "verified": self.verified,
-            "uncertain": self.uncertain,
-            "screenshotPath": self.screenshot_path,
-            "verification": self.verification.to_dict() if self.verification is not None else None,
-            "errorCode": self.error_code,
-            "message": self.message,
-        }
 
 
 class MomentsEditor:
@@ -139,6 +57,7 @@ class MomentsEditor:
 
     # -- 公共入口 ---------------------------------------------------------
 
+    @quiet_operation
     def prepare(
         self,
         request: Mapping[str, Any],
@@ -174,7 +93,7 @@ class MomentsEditor:
             self._log("开始准备朋友圈内容", attemptId=attempt_id, taskId=task_id, images=len(asset_paths))
 
             # 6. 通过控件身份打开朋友圈编辑器（不依赖屏幕坐标）
-            self._driver.open_moments_editor(timeout=self._config.prepare_timeout)
+            pending_assets = self._driver.open_editor_for_assets(asset_paths, timeout=self._config.prepare_timeout)
             self._check_cancel(cancel_event)
 
             # 7. 填写正文
@@ -182,7 +101,7 @@ class MomentsEditor:
             self._check_cancel(cancel_event)
 
             # 8. 依次添加图片；任一张失败立即停止，不继续后续图片
-            for index, asset_path in enumerate(asset_paths):
+            for index, asset_path in enumerate(pending_assets):
                 self._check_cancel(cancel_event)
                 self._driver.add_images([asset_path], timeout=self._config.prepare_timeout)
                 self._log("已添加图片", attemptId=attempt_id, index=index)
@@ -263,6 +182,7 @@ class MomentsEditor:
                 message=f"准备流程发生未预期异常（{type(exc).__name__}），已停止操作",
             )
 
+    @quiet_operation
     def publish(
         self,
         snapshot: PreparedSnapshot,

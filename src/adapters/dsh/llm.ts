@@ -145,6 +145,9 @@ export class DshLlmClient implements LlmClient {
       });
     }
     if (finishKind === 'error' || finishKind === 'aborted') {
+      if (failure && /insufficient balance|余额不足/i.test(failure)) {
+        throw new MomentsError('LLM_UNAVAILABLE', 'DSH 模型余额不足，请充值或在设置中切换本机文字模型');
+      }
       throw new MomentsError('LLM_UNAVAILABLE', failure ?? '模型调用未正常结束', { retryable: true });
     }
     if (text.trim() === '') {

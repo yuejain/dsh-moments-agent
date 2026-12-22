@@ -22,7 +22,7 @@ import { detectImageSignature } from '../image-processor.js';
 export const OFFICIAL_API_NAME = 'official-api';
 
 const DEFAULT_ENDPOINT = 'https://api.openai.com/v1/images/generations';
-const DEFAULT_MODEL = 'gpt-image-1';
+const DEFAULT_MODEL = 'gpt-image-1.5';
 const DEFAULT_ESTIMATED_COST_USD = 0.04;
 const MAX_REMEMBERED_RESULTS = 50;
 
@@ -47,6 +47,7 @@ export interface OfficialApiOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly fetch?: OfficialApiFetch;
   /** 单次调用显式预算（美元）；未显式传入时永不启用。 */
+  readonly readReference?: (assetId: string) => Uint8Array;
   readonly maxUsd?: number;
   /** 总预算（美元），默认读取 DSH_MOMENTS_IMAGE_BUDGET_USD。 */
   readonly budgetUsd?: number;
@@ -83,6 +84,7 @@ export class OfficialApiImageProvider implements ImageProvider {
   private readonly config: Pick<ImagesConfig, 'officialApiEnabled'>;
   private readonly env: Readonly<Record<string, string | undefined>> | undefined;
   private readonly fetchImpl: OfficialApiFetch | null;
+  private readonly readReference: OfficialApiOptions['readReference'];
   private readonly maxUsd: number | null;
   private readonly budgetUsd: number | null;
   private readonly apiBaseUrl: string;
@@ -99,7 +101,8 @@ export class OfficialApiImageProvider implements ImageProvider {
     this.config = options.config;
     this.env = options.env;
     this.fetchImpl = options.fetch ?? (typeof globalThis.fetch === 'function' ? (globalThis.fetch as unknown as OfficialApiFetch) : null);
-    this.maxUsd = options.maxUsd !== undefined && Number.isFinite(options.maxUsd) ? options.maxUsd : null;
+    this.readReference = options.readReference;
+    this.maxUsd = options.maxUsd ?? readNumber(readEnv(options.env, 'DSH_MOMENTS_IMAGE_MAX_USD'));
     this.budgetUsd = options.budgetUsd ?? readNumber(readEnv(options.env, 'DSH_MOMENTS_IMAGE_BUDGET_USD'));
     this.apiBaseUrl = options.apiBaseUrl ?? DEFAULT_ENDPOINT;
     this.model = options.model ?? DEFAULT_MODEL;
@@ -140,19 +143,22 @@ export class OfficialApiImageProvider implements ImageProvider {
     if (this.endpointError !== null) {
       return { available: false, errorCode: 'OFFICIAL_API_DISABLED', reason: this.endpointError };
     }
-    if (this.budgetUsd === null || this.budgetUsd <= 0) {
+    if (this.budgetUsd === null || !Number.isFinite(this.budgetUsd) || this.budgetUsd <= 0) {
       return {
         available: false,
         errorCode: 'OFFICIAL_API_BUDGET_REQUIRED',
         reason: '未配置有效总预算 DSH_MOMENTS_IMAGE_BUDGET_USD（必须 > 0）',
       };
     }
-    if (this.maxUsd === null || this.maxUsd <= 0) {
+    if (this.maxUsd === null || !Number.isFinite(this.maxUsd) || this.maxUsd <= 0) {
       return {
         available: false,
         errorCode: 'OFFICIAL_API_BUDGET_REQUIRED',
         reason: '官方付费图像 API 需要显式单次预算 maxUsd（> 0），未显式授权时不会调用',
       };
+    }
+    if (!Number.isFinite(this.estimatedCostPerImageUsd) || this.estimatedCostPerImageUsd <= 0 || this.estimatedCostPerImageUsd > this.maxUsd) {
+      return { available: false, errorCode: 'OFFICIAL_API_BUDGET_REQUIRED', reason: '单次预算不足或估算费用无效' };
     }
     if (this.maxUsd > this.budgetUsd) {
       return {
@@ -184,19 +190,18 @@ export class OfficialApiImageProvider implements ImageProvider {
       available: evaluation.available,
       provider: this.id,
       requiresUserAction: false,
-      supportsEdit: false,
+      supportsEdit: evaluation.available && this.readReference !== undefined,
       supportsGeneration: evaluation.available,
       reasons: [evaluation.reason],
     };
   }
 
-  async edit(_request: ImageGenerationRequest): Promise<ImageGenerationResult> {
-    return { provider: 'official-api', model: 'unknown', status: 'unavailable', images: [],
-      errorCode: 'IMAGE_EDIT_UNSUPPORTED', requiresUserAction: false, message: '此适配器尚未接入付费编辑接口，不会产生费用' };
+  async edit(request: ImageGenerationRequest): Promise<ImageGenerationResult> {
+    return this.generate({ ...request, operation: 'edit' });
   }
 
   async generate(request: ImageGenerationRequest): Promise<ImageGenerationResult> {
-    if (request.operation === 'edit') return this.edit(request);
+    const editing = request.operation === 'edit';
     if (request.signal?.aborted === true) return this.cancelledResult();
     const evaluation = this.evaluate();
     if (!evaluation.available || this.fetchImpl === null) {
@@ -211,6 +216,9 @@ export class OfficialApiImageProvider implements ImageProvider {
       };
     }
 
+    if (request.maxUsd !== undefined && (!Number.isFinite(request.maxUsd) || request.maxUsd < this.estimatedCostPerImageUsd)) {
+      return this.failedResult('请求的单次预算不足', 'OFFICIAL_API_BUDGET_REQUIRED');
+    }
     const key = request.taskId;
     if (this.controllers.has(key)) {
       return this.failedResult('同一任务已有官方图像 API 调用在执行中，已拒绝重复付费调用', 'CONFLICT');
@@ -221,12 +229,27 @@ export class OfficialApiImageProvider implements ImageProvider {
     request.signal?.addEventListener('abort', onAbort, { once: true });
     let timer: NodeJS.Timeout | undefined;
     try {
+      const images: { image_url: string }[] = [];
+      if (editing) {
+        if (!this.readReference || request.referenceImages.length < 1 || request.referenceImages.length > 9) {
+          return this.failedResult('编辑需要素材库中的 1 至 9 张图片', 'IMAGE_INVALID');
+        }
+        for (const id of request.referenceImages) {
+          const bytes = this.readReference(id);
+          const signature = detectImageSignature(bytes);
+          if (!signature || signature.format === 'gif' || bytes.length > this.maxImageBytes) {
+            return this.failedResult('参考图片格式或大小不受支持', 'IMAGE_INVALID');
+          }
+          images.push({ image_url: 'data:' + signature.mime + ';base64,' + Buffer.from(bytes).toString('base64') });
+        }
+      }
       const body = JSON.stringify({
         model: this.model,
         prompt: request.prompt,
         n: 1,
         size: this.resolveSize(request.resolution, request.aspectRatio),
-        response_format: 'b64_json',
+        ...(editing ? { images } : {}),
+        output_format: 'png',
       });
       const timeout = new Promise<never>((_resolve, reject) => {
         timer = setTimeout(() => {
@@ -235,8 +258,9 @@ export class OfficialApiImageProvider implements ImageProvider {
         }, this.timeoutMs);
       });
       const apiKey = (readEnv(this.env, 'DSH_MOMENTS_OFFICIAL_IMAGE_API_KEY') ?? '').trim();
+      this.spentUsd += this.estimatedCostPerImageUsd;
       const response = await Promise.race([
-        this.fetchImpl(this.apiBaseUrl, {
+        this.fetchImpl(editing ? new URL('edits', this.apiBaseUrl).href : this.apiBaseUrl, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -250,7 +274,7 @@ export class OfficialApiImageProvider implements ImageProvider {
       if (!response.ok) {
         return this.failedResult(`官方图像 API 返回 HTTP ${response.status}，未生成图片`, 'OFFICIAL_API_REQUEST_FAILED');
       }
-      const payload = await response.json();
+      const payload = await Promise.race([response.json(), timeout]);
       const base64 = this.extractBase64(payload);
       if (base64 === null) {
         return this.failedResult('官方图像 API 响应缺少 b64_json 图像数据，未产生可核验结果', 'OFFICIAL_API_INVALID_RESPONSE');
@@ -266,7 +290,6 @@ export class OfficialApiImageProvider implements ImageProvider {
       if (signature === null) {
         return this.failedResult('官方图像 API 返回的数据不是受支持的图像格式', 'OFFICIAL_API_INVALID_RESPONSE');
       }
-      this.spentUsd = round4(this.spentUsd + this.estimatedCostPerImageUsd);
       const result: ImageGenerationResult = {
         provider: OFFICIAL_API_NAME,
         model: this.model,
@@ -298,7 +321,7 @@ export class OfficialApiImageProvider implements ImageProvider {
       this.remember(key, result);
       return result;
     } catch (error) {
-      if (controller.signal.aborted && (request.signal?.aborted ?? false)) return this.cancelledResult();
+      if (controller.signal.aborted && !(error instanceof Error && error.message === 'timeout')) return this.cancelledResult();
       const message = error instanceof Error && error.message === 'timeout' ? '官方图像 API 调用超时' : '官方图像 API 请求失败';
       return this.failedResult(`${message}（未产生可核验的成功结果）`, 'OFFICIAL_API_REQUEST_FAILED');
     } finally {
@@ -316,7 +339,6 @@ export class OfficialApiImageProvider implements ImageProvider {
     const controller = this.controllers.get(taskId);
     if (controller === undefined) return false;
     controller.abort();
-    this.controllers.delete(taskId);
     return true;
   }
 

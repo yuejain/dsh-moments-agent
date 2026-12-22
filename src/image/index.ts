@@ -79,6 +79,7 @@ export function createImageSubsystem(options: ImageSubsystemOptions): ImageSubsy
     logger: options.logger,
   });
   const providers = createImageProviders(options.images, {
+    readReference: id => assetStore.readAssetBytes(id),
     env: options.env,
     fetch: options.fetch,
     sleep: options.sleep,
@@ -218,6 +219,7 @@ export function createImageFacade(options: CreateImageFacadeOptions): ImageFacad
         referenceImages: request.referenceImages,
         privacyLevel: request.privacyLevel,
         maxAttempts: request.maxAttempts,
+        maxUsd: request.maxUsd,
         targetProvider: request.targetProvider,
         ...(request.signal !== undefined ? { signal: request.signal } : {}),
       });

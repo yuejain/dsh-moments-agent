@@ -5,7 +5,8 @@
   "copyright": "Copyright (c) 2026 shiujan",
   "skillSha256": "c55dec1765c2d6ce31f9e03e62876b36a3a65af830350d4d0d5bab6df766b042",
   "runtimeFiles": [
-    "SKILL.md"
+    "SKILL.md",
+    "revision-rules.md"
   ],
   "scriptsExecuted": false
 }

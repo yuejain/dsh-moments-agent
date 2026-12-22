@@ -29,7 +29,7 @@ desktop/server.py
 
 ### 1.2 插件配置没有启用执行器
 
-`C:\Users\10575\.dsh\profiles\desktop\cordis.patch.yml`：
+`C:\Users\<user>\.dsh\profiles\desktop\cordis.patch.yml`：
 
 ```yaml
 desktopExecutor:

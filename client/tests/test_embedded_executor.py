@@ -12,6 +12,7 @@ import urllib.request
 from unittest.mock import patch
 
 from client import server
+from client.webhost import settings
 from desktop.wechat_driver import FakeWechatDriver
 
 
@@ -28,18 +29,34 @@ class EmbeddedExecutorTest(unittest.TestCase):
         self.args.expected_account = None
         with patch.dict(os.environ, {"DSH_MOMENTS_EXPECTED_ACCOUNT": ""}):
             config = server.build_executor_config(self.args)
-            self.assertEqual(config.trusted_account_source, "uia")
+            self.assertEqual(config.trusted_account_source, "local")
             account = Path(self.tmp.name) / "desktop-account.txt"
             account.write_text("wxid_file\n", encoding="utf-8-sig")
             config = server.build_executor_config(self.args)
         self.assertEqual(config.expected_account_id, "wxid_file")
-        self.assertEqual(config.trusted_account_source, "wechatagent")
+        self.assertEqual(config.trusted_account_source, "local")
+        self.args.trusted_account_source = "wechatagent"
+        self.assertEqual(server.build_executor_config(self.args).trusted_account_source, "wechatagent")
         self.assertFalse(config.effective_allow_publish)
         self.assertFalse(config.effective_geometry_publish)
         self.assertEqual(config.asset_roots, (str((Path(self.tmp.name) / "assets").resolve()),))
         self.args.allow_publish = True
         config = server.build_executor_config(self.args)
         self.assertTrue(config.effective_geometry_publish)
+
+    def test_quiet_mode_enables_background_without_publish(self):
+        self.args.quiet_background = True
+        config = server.build_executor_config(self.args)
+        self.assertTrue(config.geometry_quiet_mode)
+        self.assertTrue(config.geometry_background_input)
+        self.assertEqual(server.executor_input_mode(config), 'quiet')
+        self.assertFalse(config.effective_geometry_publish)
+
+    def test_saved_quiet_mode_roundtrip(self):
+        path = Path(self.tmp.name) / 'moments-client.json'
+        path.with_name('desktop-input.json').write_text('{"mode":"quiet"}', encoding='utf-8')
+        with patch.object(settings, 'CONFIG_PATH', path):
+            self.assertEqual(server.load_input_mode(), 'quiet')
 
     def test_client_and_executor_share_lifecycle_without_child_process(self):
         config = server.build_executor_config(self.args)

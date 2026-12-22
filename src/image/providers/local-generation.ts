@@ -9,6 +9,7 @@
  *   绝不伪造生成成功；
  * - 超时与取消可中止轮询；Provider 只返回字节，落盘由 AssetStore 统一完成。
  */
+
 import type {
   GeneratedImage,
   ImageGenerationRequest,
@@ -19,66 +20,7 @@ import type {
 import { assertLoopbackHttpUrl } from '../../config.js';
 import { isMomentsError } from '../../domain/result.js';
 import { detectImageSignature } from '../image-processor.js';
-
-export const LOCAL_GENERATION_NAME = 'local-generation';
-const DEFAULT_BASE_URL = 'http://127.0.0.1:8188';
-const DEFAULT_POLL_INTERVAL_MS = 1_000;
-const DEFAULT_TIMEOUT_MS = 120_000;
-const MAX_REMEMBERED_RESULTS = 50;
-
-export interface ComfyFetchResponse {
-  readonly ok: boolean;
-  readonly status: number;
-  json(): Promise<unknown>;
-  arrayBuffer(): Promise<ArrayBuffer>;
-}
-
-export type ComfyFetch = (
-  url: string,
-  init?: {
-    method?: string;
-    headers?: Record<string, string>;
-    body?: string;
-    signal?: AbortSignal;
-  },
-) => Promise<ComfyFetchResponse>;
-
-export interface LocalGenerationOptions {
-  /** 默认取 DSH_MOMENTS_COMFYUI_URL，再回退 http://127.0.0.1:8188。 */
-  readonly baseUrl?: string;
-  readonly fetch?: ComfyFetch;
-  readonly env?: Readonly<Record<string, string | undefined>>;
-  readonly pollIntervalMs?: number;
-  readonly timeoutMs?: number;
-  readonly probeTimeoutMs?: number;
-  readonly sleep?: (ms: number) => Promise<void>;
-  readonly maxImageBytes?: number;
-  /** 指定 checkpoint 名称；省略时使用 /object_info 中的第一个可用 checkpoint。 */
-  readonly checkpoint?: string;
-  readonly clientId?: string;
-}
-
-interface RequestInitLite {
-  readonly method?: string;
-  readonly headers?: Record<string, string>;
-  readonly body?: string;
-}
-
-type PollOutcome =
-  | { readonly kind: 'ready'; readonly images: readonly GeneratedImage[] }
-  | { readonly kind: 'cancelled' }
-  | { readonly kind: 'timeout' };
-
-function record(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
-}
-
-function readEnv(env: Readonly<Record<string, string | undefined>> | undefined, key: string): string | undefined {
-  if (env !== undefined) return env[key];
-  return process.env[key];
-}
-
-const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+import { buildWorkflow, extractCheckpoints, record, resolveSize } from './comfy-workflow.js';
 
 export class LocalGenerationProvider implements ImageProvider {
   readonly id = 'local_generation' as const;
@@ -146,7 +88,7 @@ export class LocalGenerationProvider implements ImageProvider {
           typeof device.vram_free === 'number' && Number.isFinite(device.vram_free) && device.vram_free >= 0;
       })) return unavailable(['ComfyUI 未报告有效 CPU/GPU 设备及显存/内存状态']);
       const objectInfo = await this.requestJson(`${this.baseUrl}/object_info`, { method: 'GET' }, this.probeTimeoutMs, signal);
-      const checkpoints = this.extractCheckpoints(objectInfo);
+      const checkpoints = extractCheckpoints(objectInfo);
       if (checkpoints.length === 0) {
         return unavailable(['ComfyUI 未暴露可用的 checkpoint 模型（CheckpointLoaderSimple.ckpt_name 为空），无法生成']);
       }
@@ -211,8 +153,8 @@ export class LocalGenerationProvider implements ImageProvider {
         this.remember(key, result);
         return result;
       }
-      const size = this.resolveSize(request.resolution, request.aspectRatio);
-      const workflow = this.buildWorkflow(request, size);
+      const size = resolveSize(request.resolution, request.aspectRatio);
+      const workflow = buildWorkflow(this.checkpointName, request, size);
       const promptId = await this.submit(workflow, controller.signal);
       if (promptId === null) {
         const result = this.unavailableResult('ComfyUI 拒绝了生成请求：工作流节点或模型不可用', 'COMFYUI_WORKFLOW_REJECTED');
@@ -274,37 +216,6 @@ export class LocalGenerationProvider implements ImageProvider {
     return true;
   }
 
-  // -------------------------------------------------------------------------
-  // 内部实现
-  // -------------------------------------------------------------------------
-
-  private buildWorkflow(request: ImageGenerationRequest, size: { width: number; height: number }): Record<string, unknown> {
-    const seed = Math.floor(Math.random() * 2 ** 32);
-    return {
-      '1': { class_type: 'CheckpointLoaderSimple', inputs: { ckpt_name: this.checkpointName } },
-      '2': { class_type: 'CLIPTextEncode', inputs: { text: request.prompt, clip: ['1', 1] } },
-      '3': { class_type: 'CLIPTextEncode', inputs: { text: request.negativePrompt, clip: ['1', 1] } },
-      '4': { class_type: 'EmptyLatentImage', inputs: { width: size.width, height: size.height, batch_size: 1 } },
-      '5': {
-        class_type: 'KSampler',
-        inputs: {
-          seed,
-          steps: 20,
-          cfg: 7,
-          sampler_name: 'euler',
-          scheduler: 'normal',
-          denoise: 1,
-          model: ['1', 0],
-          positive: ['2', 0],
-          negative: ['3', 0],
-          latent_image: ['4', 0],
-        },
-      },
-      '6': { class_type: 'VAEDecode', inputs: { samples: ['5', 0], vae: ['1', 2] } },
-      '7': { class_type: 'SaveImage', inputs: { filename_prefix: 'dsh_moments', images: ['6', 0] } },
-    };
-  }
-
   private async submit(workflow: Record<string, unknown>, signal: AbortSignal): Promise<string | null> {
     const response = await this.request(
       `${this.baseUrl}/prompt`,
@@ -345,7 +256,7 @@ export class LocalGenerationProvider implements ImageProvider {
       if (entry === null) continue;
       const outputs = record(entry.outputs);
       if (outputs === null) continue;
-      const references: { filename: string; subfolder: string; type: string }[] = [];
+      const references: { filename: string; subfolder: string; type: string; }[] = [];
       for (const nodeValue of Object.values(outputs)) {
         const node = record(nodeValue);
         const images = node?.images;
@@ -384,7 +295,7 @@ export class LocalGenerationProvider implements ImageProvider {
   }
 
   private async downloadImage(
-    reference: { filename: string; subfolder: string; type: string },
+    reference: { filename: string; subfolder: string; type: string; },
     signal: AbortSignal,
   ): Promise<Uint8Array | null> {
     const url =
@@ -446,41 +357,6 @@ export class LocalGenerationProvider implements ImageProvider {
     }
   }
 
-  private extractCheckpoints(objectInfo: unknown): string[] {
-    const nodes = record(objectInfo);
-    if (nodes === null) return [];
-    const loader = record(nodes['CheckpointLoaderSimple']);
-    if (loader === null) return [];
-    const input = record(loader.input);
-    const required = record(input?.required);
-    const ckptName = required?.ckpt_name;
-    if (!Array.isArray(ckptName)) return [];
-    const options = ckptName[0];
-    if (!Array.isArray(options)) return [];
-    return options.filter((item): item is string => typeof item === 'string' && item.length > 0);
-  }
-
-  private resolveSize(resolution: string, aspectRatio: string): { width: number; height: number } {
-    const matched = /^(\d{2,5})\s*[x×]\s*(\d{2,5})$/i.exec(resolution.trim());
-    if (matched !== null) {
-      return this.clampSize(Number(matched[1]), Number(matched[2]));
-    }
-    const ratio = /^(\d{1,2}):(\d{1,2})$/.exec(aspectRatio.trim());
-    if (ratio !== null) {
-      const w = Number(ratio[1]);
-      const h = Number(ratio[2]);
-      if (w > 0 && h > 0) {
-        return w >= h ? this.clampSize(1024, (1024 * h) / w) : this.clampSize((1024 * w) / h, 1024);
-      }
-    }
-    return { width: 1024, height: 1024 };
-  }
-
-  private clampSize(width: number, height: number): { width: number; height: number } {
-    const align = (value: number): number => Math.min(2048, Math.max(64, Math.round(value / 8) * 8));
-    return { width: align(width), height: align(height) };
-  }
-
   private remember(taskId: string, result: ImageGenerationResult): void {
     this.results.set(taskId, result);
     while (this.results.size > MAX_REMEMBERED_RESULTS) {
@@ -526,3 +402,63 @@ export class LocalGenerationProvider implements ImageProvider {
     };
   }
 }
+
+export const LOCAL_GENERATION_NAME = 'local-generation';
+
+const DEFAULT_BASE_URL = 'http://127.0.0.1:8188';
+
+const DEFAULT_POLL_INTERVAL_MS = 1_000;
+
+const DEFAULT_TIMEOUT_MS = 120_000;
+
+const MAX_REMEMBERED_RESULTS = 50;
+
+export interface ComfyFetchResponse {
+  readonly ok: boolean;
+  readonly status: number;
+  json(): Promise<unknown>;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+export type ComfyFetch = (
+  url: string,
+  init?: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    signal?: AbortSignal;
+  },
+) => Promise<ComfyFetchResponse>;
+
+export interface LocalGenerationOptions {
+  /** 默认取 DSH_MOMENTS_COMFYUI_URL，再回退 http://127.0.0.1:8188。 */
+  readonly baseUrl?: string;
+  readonly fetch?: ComfyFetch;
+  readonly env?: Readonly<Record<string, string | undefined>>;
+  readonly pollIntervalMs?: number;
+  readonly timeoutMs?: number;
+  readonly probeTimeoutMs?: number;
+  readonly sleep?: (ms: number) => Promise<void>;
+  readonly maxImageBytes?: number;
+  /** 指定 checkpoint 名称；省略时使用 /object_info 中的第一个可用 checkpoint。 */
+  readonly checkpoint?: string;
+  readonly clientId?: string;
+}
+
+interface RequestInitLite {
+  readonly method?: string;
+  readonly headers?: Record<string, string>;
+  readonly body?: string;
+}
+
+type PollOutcome =
+  | { readonly kind: 'ready'; readonly images: readonly GeneratedImage[]; }
+  | { readonly kind: 'cancelled'; }
+  | { readonly kind: 'timeout'; };
+
+function readEnv(env: Readonly<Record<string, string | undefined>> | undefined, key: string): string | undefined {
+  if (env !== undefined) return env[key];
+  return process.env[key];
+}
+
+const defaultSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));

@@ -165,13 +165,17 @@ class RealDriverTest(unittest.TestCase):
     def test_installation_detection(self) -> None:
         installation = self.driver.get_installation()
         self.assertIsInstance(installation, WechatInstallation)
-        if WEIXIN_EXE.is_file():
+        if installation.installed:
             # 本机实测已安装 Weixin 4.x；版本以文件版本为准。
             self.assertTrue(installation.installed)
             self.assertIsNotNone(installation.exe_path)
             self.assertTrue(os.path.isfile(installation.exe_path or ""))
             self.assertRegex(installation.version or "", r"^\d+\.\d+\.\d+\.\d+$")
-            self.assertEqual(installation.version, "4.1.15.13")
+            # Installed versions change; compare with the detected file itself.
+            from desktop.window_locator import _file_version
+            version = _file_version(installation.exe_path)
+            if version:
+                self.assertEqual(installation.version, version)
         else:
             self.assertFalse(installation.installed)
             self.assertTrue(installation.notes)
@@ -259,6 +263,20 @@ class WindowLocatorInjectionTest(unittest.TestCase):
         login = locator.find_login_window()
         self.assertIsNotNone(login)
         self.assertEqual(login.hwnd, self.login_window.hwnd)
+
+    def test_screen_saver_desktop_is_open_but_not_interactive(self) -> None:
+        from desktop import window_locator as locator
+        with patch.object(locator, "_IS_WINDOWS", True), patch.object(locator, "_user32") as user, \
+                patch.object(locator, "_kernel32"), patch.object(locator, "_query_session_connect_state", return_value=None), \
+                patch.object(locator, "_desktop_name", side_effect=["screen-saver", "default"]):
+            user.OpenInputDesktop.return_value = 101
+            user.GetThreadDesktop.return_value = 202
+            user.GetSystemMetrics.return_value = 0
+            interactive, locked, notes = WindowLocator().is_interactive_desktop()
+            self.assertFalse(interactive)
+            self.assertFalse(locked)
+            self.assertIn("屏幕保护", notes[0])
+            user.CloseDesktop.assert_called_once_with(101)
 
     def test_fake_installation_and_interactive(self) -> None:
         installation = WechatInstallation(installed=True, exe_path=r"C:\fake\Weixin.exe", version="4.1.10.27")

@@ -21,12 +21,16 @@ export class WritingSkillLibrary {
     if (!WRITING_SKILL_IDS.includes(id as WritingSkillId)) return null;
     if (this.contents.has(id)) return this.contents.get(id)!;
     try {
-      const file = path.join(this.root, 'skills', id, 'SKILL.md');
-      const realRoot = realpathSync(this.root);
-      if (!realpathSync(file).startsWith(realRoot + path.sep)) throw new Error('skill path outside package');
-      const stat = statSync(file);
-      if (!stat.isFile() || stat.size > 128 * 1024) throw new Error('skill size invalid');
-      const text = readFileSync(file, 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
+      const files = id === 'lieflat-less-ai-tone' ? ['SKILL.md', 'revision-rules.md'] : ['SKILL.md'];
+      const realRoot = realpathSync(this.root) + path.sep;
+      const contents = files.map(name => {
+        const file = realpathSync(path.join(this.root, 'skills', id, name));
+        if (!file.startsWith(realRoot)) throw new Error('skill path outside package');
+        const stat = statSync(file);
+        if (!stat.isFile() || stat.size > 128 * 1024) throw new Error('skill size invalid');
+        return readFileSync(file, 'utf8');
+      });
+      const text = contents.join('').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').trim();
       if (!text || text.length > 40000) throw new Error('skill content invalid');
       this.contents.set(id, text);
       return text;

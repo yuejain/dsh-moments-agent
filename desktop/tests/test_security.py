@@ -256,6 +256,11 @@ class PathGuardTest(unittest.TestCase):
         with self.assertRaises(PathGuardError):
             ensure_directory_under((str(self.root),), str(self.outside / "nested"))
 
+    def test_first_run_screenshot_directory(self) -> None:
+        screenshots = self.root / "new-client" / "desktop" / "screenshots"
+        created = ensure_directory_under((str(self.outside), str(screenshots)), str(screenshots))
+        self.assertTrue(os.path.isdir(created))
+
     def test_safe_filename_component(self) -> None:
         self.assertEqual(safe_filename_component("att_2026-01-01"), "att_2026-01-01")
         for value in ("../escape", "a/b", "a\\b", "", "x" * 129, "中文"):

@@ -2,7 +2,7 @@
 #
 # 语法：顶层为数组；insert 追加行。config 整行替换、不深合并，
 # 因此这里只写默认值；用户在自己的 profile cordis.patch.yml 中按 id
-# 覆盖同名列即可。所有安全敏感开关默认关闭：默认仅 PREPARE_ONLY，
+# 覆盖同名列即可。首次安装启用本机连接，仍需用户从面板启动执行器。默认仅 PREPARE_ONLY，
 # 不自动发表，不自动产生付费图像 API 调用。
 - insert:
     - id: dsh-moments-agent
@@ -27,10 +27,11 @@
           account: ''
           ownerWxid: ''
         desktopExecutor:
-          enabled: false
+          enabled: true
           baseUrl: http://127.0.0.1:18765
         images:
           providers:
+            - local-illustration
             - manual-subscription
             - local-import
           officialApiEnabled: false

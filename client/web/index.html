@@ -191,10 +191,6 @@
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-dashboard"></use></svg>
           <span class="nav-label">概览</span>
         </a>
-        <a class="nav-item" data-nav="setup" href="#/setup" title="首次配置">
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-compass"></use></svg>
-          <span class="nav-label">首次配置</span>
-        </a>
         <a class="nav-item" data-nav="compose" href="#/compose" title="创作">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-spark"></use></svg>
           <span class="nav-label">创作</span>
@@ -211,6 +207,11 @@
         <a class="nav-item" data-nav="history" href="#/history" title="历史">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clock"></use></svg>
           <span class="nav-label">历史</span>
+        </a>
+        <p class="nav-section">管理</p>
+        <a class="nav-item" data-nav="setup" href="#/setup" title="首次配置">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-compass"></use></svg>
+          <span class="nav-label">配置向导</span>
         </a>
         <a class="nav-item" data-nav="settings" href="#/settings" title="设置">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg>
@@ -258,6 +259,6 @@
   <div id="modal-root" class="modal-root"></div>
   <div id="setup-wizard" class="setup-wizard" hidden></div>
 
-  <script src="app.js" defer></script>
+  <script type="module" src="app.js"></script>
 </body>
 </html>

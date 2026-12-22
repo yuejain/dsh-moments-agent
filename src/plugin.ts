@@ -26,6 +26,7 @@ import {
 import { HttpDesktopExecutor } from './adapters/windows/desktop-client.js';
 import { createImageFacade } from './image/index.js';
 import { AdminServer } from './admin/server.js';
+import { installPanel, type PanelCarrier } from './admin/dsh-panel.js';
 import { MomentsError } from './domain/result.js';
 import { redactSecrets, redactValue } from './security/redaction.js';
 import { recoverInterruptedTasks } from './storage/recovery.js';
@@ -44,6 +45,7 @@ export interface PluginContextLike {
     error?(message: string, ...args: unknown[]): void;
   };
   get?(name: string): unknown;
+  inject?(services: string[], callback: (ctx: PanelCarrier) => void): unknown;
   effect?(execute: () => (() => void) | void, label?: string): () => void;
   tools: {
     register(definition: unknown): () => void;
@@ -303,6 +305,10 @@ export async function apply(ctx: PluginContextLike, rawConfig: unknown): Promise
       });
       await admin.start();
       cleanup.push(() => admin.stop());
+      ctx.inject?.(['webServer'], carrier => installPanel(carrier, {
+        packageRoot, dataDir, adminPort: config.adminServer.port, tokenFile: adminTokenFile,
+        desktop: config.desktopExecutor,
+      }));
       logger.info('本机管理页已启动', { port: config.adminServer.port });
     } catch (error) {
       logger.error('本机管理页启动失败（不影响 Agent）', {

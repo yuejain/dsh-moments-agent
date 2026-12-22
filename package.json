@@ -1,6 +1,6 @@
 {
   "name": "dsh-moments-agent",
-  "version": "0.3.2",
+  "version": "0.3.8",
   "private": true,
   "description": "DSH Moments Agent：以 DeepSeek Harness 为底座、面向 Windows 个人微信朋友圈的数字化人格创作与审批发布插件",
   "license": "MIT",
@@ -15,7 +15,8 @@
     "./cordis.patch.yml": "./cordis.patch.yml",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./client": "./client/dsh-panel.js"
   },
   "files": [
     "dist",
@@ -25,18 +26,41 @@
     "persona",
     "config/*.example.*",
     "desktop/*.py",
+    "desktop/native/*.dll",
+    "desktop/native/*.cpp",
+    "desktop/native/*.h",
     "desktop/requirements.txt",
     "desktop/README.md",
+    "desktop/GEOMETRY-DRIVER.md",
+    "desktop/EXECUTOR-VERIFICATION.md",
+    "client/__init__.py",
     "client/server.py",
+    "client/webhost/*.py",
+    "client/autosetup/*.py",
+    "client/executor.py",
+    "client/version.py",
+    "desktop/ocr/win_helper.py",
+    "desktop/.vendor",
+    "!desktop/.vendor/bin/**",
+    "!desktop/.vendor/**/__pycache__/**",
+    "!desktop/.vendor/**/*.pyc",
+    "!desktop/.vendor/**/tests/**",
+    "!desktop/.vendor/**/test/**",
+    "!desktop/.vendor/**/direct_url.json",
     "client/discovery.py",
     "client/auto_configure.py",
     "client/web/app.js",
+    "client/web/modules/*.js",
+    "client/web/styles/*.css",
     "client/web/styles.css",
     "client/web/index.html",
     "client/README.md",
+    "client/CLIENT-*.md",
     "Start-Moments-Client.cmd",
     "Start-Moments-Client-Admin.cmd",
     "scripts",
+    "!scripts/**/__pycache__/**",
+    "!scripts/**/*.pyc",
     "docs",
     "!docs/audit/evidence/**",
     "README.md",
@@ -45,9 +69,11 @@
     "licenses",
     "LICENSE",
     "skills/*/SKILL.md",
+    "skills/lieflat-less-ai-tone/revision-rules.md",
     "skills/*/LICENSE",
     "skills/*/SOURCE.json",
-    "skills/*/RESEARCH.md"
+    "skills/*/RESEARCH.md",
+    "client/dsh-panel.js"
   ],
   "icon": "./icon.svg",
   "engines": {
@@ -56,6 +82,9 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
     }
   },
   "scripts": {
@@ -69,7 +98,8 @@
     "test:client": "python -X utf8 -m unittest discover -s client/tests -v",
     "test:coverage": "npm run build && node --test --test-isolation=none --experimental-test-coverage --test-coverage-include=\"src/**\" --test-coverage-include=\"dist/**\" \"tests/unit/*.test.mjs\" \"tests/integration/*.test.mjs\"",
     "verify": "node scripts/verify.mjs",
-    "desktop": "python desktop/server.py --token-file data/desktop-token.txt"
+    "desktop": "python desktop/server.py --token-file data/desktop-token.txt",
+    "check:size": "node scripts/check-file-size.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

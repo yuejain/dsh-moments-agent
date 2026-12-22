@@ -4,12 +4,16 @@ import {
   createTestContext,
   MockLlm,
   MockWechat,
-  chatMessage,
+  chatMessage as makeChatMessage,
   IDEA_JSON,
   COMPOSE_JSON,
   REVIEW_JSON,
 } from '../helpers/mock.mjs';
 import { makeRuntime } from '../helpers/flow.mjs';
+
+const TEST_TIME = Date.parse('2026-10-20T04:00:00Z'); // Shanghai noon, outside quiet hours.
+const clock = () => new Date(TEST_TIME);
+const chatMessage = (fields) => makeChatMessage(fields, TEST_TIME);
 
 const GROUP_TALKER = 'group_a';
 const PRIVATE_TALKER = 'friend_b';
@@ -110,6 +114,7 @@ async function setupChatRuntime(options = {}) {
   llm.queues.other.push(...(options.extraction ?? [IMPRESSIONS_JSON]));
   const wechat = options.wechat ?? buildWechat();
   const context = await createTestContext({
+    clock,
     config: {
       chatMemory: {
         enabled: true,
@@ -119,7 +124,7 @@ async function setupChatRuntime(options = {}) {
     },
     llm,
   });
-  const runtime = makeRuntime(context, { llm, wechat, clock: () => new Date() });
+  const runtime = makeRuntime(context, { llm, wechat, clock });
   return { context, runtime, llm, wechat };
 }
 
@@ -268,11 +273,12 @@ test('集成：草稿包含真实昵称时被硬门禁拒绝并写审计', async
 test('集成：社交记忆关闭时不读取聊天，也不影响正常选题', async () => {
   const llm = new MockLlm();
   const context = await createTestContext({
+    clock,
     config: { chatMemory: { enabled: false } },
     llm,
   });
   const wechat = buildWechat();
-  const runtime = makeRuntime(context, { llm, wechat, clock: () => new Date() });
+  const runtime = makeRuntime(context, { llm, wechat, clock });
   try {
     await assert.rejects(
       () => runtime.syncChatMemory(),
@@ -334,7 +340,7 @@ test('集成：所有者手填印象含真实昵称被拒绝，历史泄漏字�
     );
 
     // 模拟旧版本或直接入库留下的泄漏摘要：Agent 视图与工具返回值必须剔掉。
-    const now = new Date();
+    const now = clock();
     context.store.upsertMemberImpression({
       impressionId: 'imp_legacy',
       conversationKey: groupView.conversation.conversationKey,
@@ -375,12 +381,13 @@ test('集成：所有者手填印象含真实昵称被拒绝，历史泄漏字�
 test('集成：泄漏门禁文本池覆盖跨会话最近消息，不按单会话截断', async () => {
   const llm = new MockLlm();
   const context = await createTestContext({
+    clock,
     config: { chatMemory: { enabled: true, useLlmExtraction: false } },
     llm,
   });
-  const runtime = makeRuntime(context, { llm, clock: () => new Date() });
+  const runtime = makeRuntime(context, { llm, clock });
   try {
-    const now = Date.now();
+    const now = TEST_TIME;
     const leakedText = '只有这句话才是独一无二的原文证据';
     for (let c = 0; c < 3; c += 1) {
       const conversationKey = `conv_${c}`;

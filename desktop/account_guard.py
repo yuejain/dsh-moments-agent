@@ -98,7 +98,7 @@ class AccountGuard:
         if actual is None:
             raise ExecutorError(
                 "ACCOUNT_MISMATCH",
-                "无法通过 UI Automation 确认当前登录的微信账号，不能安全执行，需人工核对后重新审批",
+                "无法确认当前登录的微信账号，不能安全执行，需人工核对后重新审批",
             )
         if self._expected and actual != self._expected:
             raise ExecutorError(

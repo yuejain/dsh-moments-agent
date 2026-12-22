@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
+import { openPublishModal } from '../../client/web/modules/task-actions.js';
 import vm from 'node:vm';
-const source=fs.readFileSync(new URL('../../client/web/app.js',import.meta.url),'utf8');
-const body=source.slice(source.indexOf('  function openPublishModal('),source.indexOf('  function openCancelModal('));
+const body = openPublishModal.toString();
 test('direct publish holds a per-task lock and displays progress until response',async()=>{
  let done; let calls=0; let refreshed=0;
  const button={textContent:'直接发表',disabled:false};

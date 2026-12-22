@@ -219,12 +219,12 @@ class ForegroundGuardTest(unittest.TestCase):
             harness = GeometryHarness(Path(tmp), ocr_responses=[])
             harness.driver._window = main_window()
             harness.driver._capture_rgb_fn = None
-            with mock.patch("desktop.geometry_driver.foreground_window", return_value=123), mock.patch(
-                "desktop.geometry_driver.window_process_id", return_value=900
+            with mock.patch("desktop.geometry_window.foreground_window", return_value=123), mock.patch(
+                "desktop.geometry_window.window_process_id", return_value=900
             ):
                 harness.driver._assert_foreground()
-            with mock.patch("desktop.geometry_driver.foreground_window", return_value=123), mock.patch(
-                "desktop.geometry_driver.window_process_id", return_value=999
+            with mock.patch("desktop.geometry_window.foreground_window", return_value=123), mock.patch(
+                "desktop.geometry_window.window_process_id", return_value=999
             ):
                 with self.assertRaises(ExecutorError) as context:
                     harness.driver._assert_foreground()

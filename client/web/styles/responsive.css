@@ -1,0 +1,92 @@
+/* ---------------------------------------------------------------- 12. 响应式与动效 */
+@media (max-width: 1280px) {
+  .grid .col-4 { grid-column: span 6; }
+  .grid .col-5, .grid .col-7 { grid-column: span 12; }
+  /* 三张并排卡改为两行时，最后一张占满，避免半行留白 */
+  .grid > .col-4:last-child:nth-child(odd) { grid-column: span 12; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero-actions { flex-direction: row; flex-wrap: wrap; min-width: 0; }
+}
+
+@media (max-width: 1180px) {
+  :root { --sidebar-w: 156px; --page-pad-bottom: 52px; }
+  .sidebar { padding: 18px 10px 14px; gap: 24px; }
+  .brand { gap: 7px; padding: 2px; }
+  .brand-mark { width: 30px; height: 30px; flex-basis: 30px; }
+  .brand-text strong { font-size: 13px; }
+  .nav-item { padding: 9px 10px; }
+  .topbar { padding: 0 20px; }
+  .page-scroll { padding: 22px 20px var(--page-pad-bottom); }
+  .banner { margin-left: 20px; margin-right: 20px; }
+  .approvals-layout { grid-template-columns: 330px minmax(0, 1fr); }
+  .tasks-layout { grid-template-columns: 310px minmax(0, 1fr); }
+  .history-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 980px) {
+  .grid .col-4, .grid .col-6, .grid .col-3, .grid .col-8 { grid-column: span 12; }
+  .create-layout { grid-template-columns: minmax(0, 1fr); }
+  .approvals-layout, .tasks-layout { grid-template-columns: minmax(0, 1fr); }
+  .task-list { max-height: 320px; }
+  .account-chip { display: none; }
+  .meta-grid { grid-template-columns: minmax(0, 1fr); }
+  .topbar-heading p { display: none; }
+}
+
+@media (max-width: 760px) {
+  :root { --sidebar-w: 64px; --topbar-h: 62px; --page-pad-bottom: 44px; }
+  .topbar { padding: 0 14px; gap: 10px; }
+  .topbar-actions { gap: 7px; }
+  .badge-mode, .conn-pill span#conn-text { display: none; }
+  .conn-pill { width: 34px; justify-content: center; padding: 6px; }
+  .page-scroll { padding: 18px 14px var(--page-pad-bottom); }
+  .banner { margin-left: 14px; margin-right: 14px; }
+  .hero { padding: 22px 20px; }
+  .hero-title { font-size: 21px; }
+  .donut-wrap { flex-direction: column; align-items: stretch; }
+  .donut { align-self: center; }
+  .detail-head { padding: 16px 16px 0; }
+  .detail-section { padding: 16px; }
+  .detail-actions { padding: 14px 16px; }
+  .modal-panel { width: calc(100vw - 20px); }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes modal-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.975); }
+  to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes toast-out {
+  from { opacity: 1; transform: none; }
+  to { opacity: 0; transform: translateY(6px) scale(0.98); }
+}
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.38; }
+}
+@keyframes shimmer {
+  100% { transform: translateX(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

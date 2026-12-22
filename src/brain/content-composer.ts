@@ -85,6 +85,15 @@ export class ContentComposer {
 
     const response = await this.llm.complete({
       system: buildSystemPrompt(persona, instruction),
+      creativePrompt: [
+        '写一条自然、具体的中文朋友圈。最多 ' + this.options.maxTextLength + ' 字。',
+        '只据给定主题与依据写作，不虚构亲身经历、地点或人物，不含私人信息。',
+        '仅输出 JSON {"text":"正文","tone":"语气"}。',
+        wrapUntrusted('topic', input.idea.topic), wrapUntrusted('motivation', input.idea.motivation),
+        wrapUntrusted('evidence', input.idea.sourceEvidence),
+        ...(input.tone ? [wrapUntrusted('tone', input.tone)] : []),
+        ...(input.feedback ? [wrapUntrusted('feedback', input.feedback)] : []),
+      ].join('\n'),
       messages: [{ role: 'user', content: '请输出文案 JSON。' }],
       purpose: 'compose',
     });

@@ -56,11 +56,11 @@ Provider 只返回图片字节与元数据；落盘、去重、审核由 `AssetS
 1. `images.officialApiEnabled: true`；
 2. 环境变量 `DSH_MOMENTS_OFFICIAL_IMAGE_API_KEY`；
 3. `DSH_MOMENTS_IMAGE_BUDGET_USD > 0`；
-4. 请求显式给出 `maxUsd` 预算，且不超过剩余预算；
+4. 在插件环境中设置单次预算上限 `DSH_MOMENTS_IMAGE_MAX_USD`。请求显式给出 `maxUsd` 预算，且不超过剩余预算；
 5. 端点必须是 https，或本机回环。
 
 默认情况下 Provider 直接返回 `OFFICIAL_API_DISABLED`，**不会产生任何网络请求或费用**。
-预算耗尽后拒绝继续调用。
+编辑接口接收所选素材库 ID，通过官方 images/edits 提交参考图片。预算按当前进程记录，发起请求时计入估算费用，失败或超时也保留该笔估算。
 
 ## 5. Codex 订阅桥（明确拒绝）
 

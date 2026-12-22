@@ -224,6 +224,6 @@ schedule_create(after_seconds=1800, ...) ->
 
 - 环境/运行时/网络/微信：`docs/audit/ENVIRONMENT.md` §1–§11。
 - 接口精确签名：`cordis_inspect_query(host, Service, listService, {service})`（tools/timer/schedule/llm/storage/subagents/systemPrompt/approval/fs/subprocess/agentPresets/agents）；`host, Event, listEvents`；`host, Config, listConfigs`；`host, Tool, listTools`。
-- 已装插件源码：`C:\Users\10575\.dsh\profiles\desktop\node_modules\dsh-posterflow-ai\lib\index.js`、`...\@deepseek-ai\dsh-subagent-codex\{package.json,README.zh.md,lib/index.js,lib/types/*.d.ts,cordis.patch.yml}`、`...\dsh-whale-widget\cordis.patch.yml`。
+- 已装插件源码：`C:\Users\<user>\.dsh\profiles\desktop\node_modules\dsh-posterflow-ai\lib\index.js`、`...\@deepseek-ai\dsh-subagent-codex\{package.json,README.zh.md,lib/index.js,lib/types/*.d.ts,cordis.patch.yml}`、`...\dsh-whale-widget\cordis.patch.yml`。
 - Asar 内文档：`D:\dsh\resources\app.asar\dsh\node_modules\@deepseek-ai\dsh-agent-preset\skills\cordis-plugin-development\references\host-plugin.md`；`...\dsh-web-app\presets\minimal.patch.yml`。
 - Cordis 4.0.5 源码：`D:\dsh插插\upstream\deepseek-harness\vendor\cordis\src\{context,registry,fiber,events}.ts`（tag `dsh-v0.2.1-rc.2`，HEAD `687f282e`）。

@@ -18,9 +18,14 @@ def locate_controls(result, width, height, rows=None):
     found = {}
     for name, labels in LABELS.items():
         candidates = []
-        accepted = {normalize_ocr_text(label).casefold() for label in labels}
+        def label_text(text):
+            value = normalize_ocr_text(text).casefold()
+            # Windows OCR can drop one dot from the empty-editor ellipsis.
+            # Keep exact text matching; normalize only this trailing punctuation.
+            return value.rstrip('.…·') if name == 'editor_text' else value
+        accepted = {label_text(label) for label in labels}
         for item in [*result.words, *result.lines]:
-            if normalize_ocr_text(item.text).casefold() not in accepted:
+            if label_text(item.text) not in accepted:
                 continue
             box = item.bbox
             x, y = box.center

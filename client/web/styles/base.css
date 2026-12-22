@@ -1,0 +1,153 @@
+/* ============================================================================
+ * DSH Moments Agent · Web 客户端样式
+ * 设计：暖白底与青绿主色，清晰边界与易读的配置文档。
+ * 结构：
+ *   1. 主题变量与基础    2. 布局骨架        3. 侧边栏与顶栏
+ *   4. 通用组件          5. 概览页          6. 创作页
+ *   7. 待审批页          8. 任务页          9. 历史页
+ *  10. 设置页           11. 反馈层（Toast/Modal/错误/空状态）
+ *  12. 响应式与动效
+ * ========================================================================== */
+
+/* ---------------------------------------------------------------- 1. 主题变量 */
+:root {
+  color-scheme: light;
+  --bg: #f4f6f5;
+  --bg-elevated: #ffffff;
+  --panel: #ffffff;
+  --panel-strong: #eef4f0;
+  --panel-solid: #ffffff;
+  --border: #dbe2de;
+  --border-strong: #a9bab1;
+  --text: #202d28;
+  --text-2: #415049;
+  --text-3: #59675f;
+  --text-4: #627067;
+  --primary: #17684e;
+  --primary-2: #235f4b;
+  --primary-soft: #e3efe8;
+  --grad: #17684e;
+  --grad-soft: #ecf3ef;
+  --ok: #187048;
+  --ok-soft: #e5f3e9;
+  --warn: #946018;
+  --warn-soft: #fcf0d8;
+  --danger: #b8424c;
+  --danger-soft: #fbe9e9;
+  --info: #246e87;
+  --info-soft: #e5f1f5;
+  --violet: #6d5e8a;
+  --violet-soft: #f0ecf6;
+  --shadow: 0 18px 55px rgba(31, 65, 49, 0.12);
+  --shadow-soft: none;
+  --radius: 12px;
+  --radius-md: 9px;
+  --radius-sm: 7px;
+  --sidebar-w: 200px;
+  --page-pad-bottom: 60px;
+  --topbar-h: 68px;
+  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, "SFMono-Regular", "Microsoft YaHei UI", monospace;
+  --ease: cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.55;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+.svg-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+::selection { background: rgba(15, 118, 110, 0.36); color: #fff; }
+
+a { color: var(--primary); }
+
+button { font-family: inherit; }
+
+/* 滚动条 */
+* { scrollbar-width: thin; scrollbar-color: #bfcbc4 transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.13);
+  border-radius: 99px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: rgba(255, 255, 255, 0.22); background-clip: content-box; }
+
+/* ---------------------------------------------------------------- 2. 布局骨架 */
+.app {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.page-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 26px 30px var(--page-pad-bottom);
+  scroll-behavior: smooth;
+  outline: none;
+}
+
+.page {
+  max-width: 1500px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* 仅在切换页面时播放一次进入动画；15s 静默刷新不闪烁 */
+.page-scroll.page-enter { animation: fade-up 0.3s var(--ease) both; }
+
+/* 12 列栅格 */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 18px;
+}
+.col-3 { grid-column: span 3; }
+.col-4 { grid-column: span 4; }
+.col-5 { grid-column: span 5; }
+.col-6 { grid-column: span 6; }
+.col-7 { grid-column: span 7; }
+.col-8 { grid-column: span 8; }
+.col-12 { grid-column: span 12; }

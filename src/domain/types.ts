@@ -105,6 +105,7 @@ export type ImageProviderKind =
   | 'manual_subscription'
   | 'local_import'
   | 'local_generation'
+  | 'local_illustration'
   | 'official_api'
   | 'codex_subscription';
 
@@ -498,6 +499,8 @@ export interface HealthSnapshot {
   readonly publishMode: PublishMode;
   readonly scheduleEnabled: boolean;
   readonly wechatAgent: AdapterHealth;
+  /** 桌面微信连接状态；发表前另外核验账号、适配和发布权限。旧插件仅提供 wechatAgent。 */
+  readonly wechatChannel?: AdapterHealth;
   readonly desktopExecutor: AdapterHealth;
   readonly llm: AdapterHealth;
   readonly images: AdapterHealth;

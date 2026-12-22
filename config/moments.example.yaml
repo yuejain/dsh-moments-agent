@@ -43,7 +43,7 @@
       ownerWxid: ''
       pollIntervalMs: 15000
     desktopExecutor:
-      enabled: false
+      enabled: true
       baseUrl: http://127.0.0.1:18765
       tokenFile: null
       timeoutMs: 120000

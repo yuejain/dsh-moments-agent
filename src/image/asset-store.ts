@@ -263,7 +263,11 @@ export class AssetStore implements AssetImporter {
         details: { assetId: asset.assetId, actualBytes: stat.size },
       });
     }
-    return readFileSync(resolved);
+    const bytes = readFileSync(resolveInsideRoot(this.assetsRoot, resolved, '素材'));
+    if (sha256Bytes(bytes) !== asset.sha256) {
+      throw new MomentsError('IMAGE_INVALID', '素材内容已改变，请重新导入', { details: { assetId: asset.assetId } });
+    }
+    return bytes;
   }
 
   /**

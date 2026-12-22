@@ -31,3 +31,5 @@ pip-unpack-*/
 client/tests/.tmp/
 client/tests/probe*/
 client/tests/tmp*/
+
+client/desktop-input.json

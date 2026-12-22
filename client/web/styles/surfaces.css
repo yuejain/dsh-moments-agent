@@ -1,0 +1,72 @@
+/* Paper and jade surfaces: all routes, overlays and configuration code. */
+.sidebar { background: #edf2eb; backdrop-filter: none; }
+.topbar { background: rgba(250, 251, 248, .95); backdrop-filter: blur(12px); }
+.nav-item.active { color: var(--primary); background: #dcece3; box-shadow: none; }
+.nav-item:hover { background: #e1eae2; }
+.card { box-shadow: var(--shadow-soft); }
+.hero { background: linear-gradient(115deg, #edf4e9, #fafbf7 70%); border-color: #d6e3d6; }
+.hero-title, .setup-wizard-intro h2, .setup-wizard-done h2 { background: none; color: var(--text); -webkit-text-fill-color: currentColor; }
+.btn-primary { color: #fff; }
+.btn-outline, .btn-ghost, .btn-icon { background-color: transparent; color: var(--text-2); }
+.btn-outline:hover, .btn-ghost:hover, .btn-icon:hover { background: #e7efea; border-color: var(--border-strong); }
+.input, .textarea, .select, .input:focus, .textarea:focus, .select:focus { background: #fafcf9; color: var(--text); }
+.input::placeholder, .textarea::placeholder { color: #718178; }
+.setup-cmd, .code-block, .json-block { background: #f4f7f2; }
+.setup-cmd-head, .setup-detail-foot, .setup-step-foot { background: #f6f9f4; }
+.setup-code { color: #34554b; font-size: 12px; }
+.setup-section-title { font-size: 12px; color: var(--primary); letter-spacing: .04em; }
+.setup-text, .setup-list li { font-size: 13px; line-height: 1.9; }
+.setup-trouble-action, .setup-cmd-note { font-size: 12px; }
+.setup-wizard-panel, .modal, .toast { background: #fff; box-shadow: var(--shadow); }
+.setup-wizard-overlay { background: rgba(33, 57, 46, .28); }
+.setup-step-letter, .setup-letter-badge { color: var(--primary); }
+.setup-autonomy { border-top: 3px solid var(--primary); }
+.setup-autonomy .card-body { display: grid; gap: 14px; }
+.setup-autonomy-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(245px,1fr)); gap: 14px; }
+.setup-autonomy-level { padding: 18px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: #f8faf6; }
+.setup-autonomy-level h4 { margin: 0 0 8px; color: var(--primary); }
+.setup-autonomy-level p { margin: 0; line-height: 1.85; color: var(--text-2); }
+.setup-code, .setup-list, .setup-text { overflow-wrap: anywhere; }
+
+.modal-panel { background: #fff; box-shadow: var(--shadow); }
+.modal-overlay { background: rgba(33,57,46,.28); }
+.hero-eyebrow { color: var(--primary); }
+.donut-hole { background: var(--panel-solid); }
+
+.approval-detail-card .detail-actions { background: #f6f9f4; box-shadow: 0 -6px 22px rgba(31,65,49,.06); }
+.donut::after { box-shadow: inset 0 0 0 1px var(--border); }
+
+.publish-mode-options { display: grid; gap: 10px; margin-bottom: 14px; }
+.publish-mode-option { display: flex; gap: 12px; align-items: flex-start; border: 1px solid var(--border); border-radius: 12px; padding: 16px; cursor: pointer; }
+.publish-mode-option:has(input:checked) { background: var(--primary-soft); border-color: var(--primary); }
+.publish-mode-option input { accent-color: var(--primary); margin-top: 4px; flex: 0 0 auto; }
+.publish-mode-option strong, .publish-mode-option small { display: block; }
+.publish-mode-option small { margin-top: 5px; color: var(--text-2); line-height: 1.7; }
+.autonomy-schedule-card { border-top: 3px solid var(--primary); }
+.autonomy-schedule-card > form.card-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 20px; align-items: start; }
+.autonomy-schedule-card > form > .schedule-status,
+.autonomy-schedule-card > form > .schedule-actions,
+.autonomy-schedule-card > form > [role="status"] { grid-column: 1 / -1; margin: 0; }
+.autonomy-schedule-card .schedule-section + .schedule-section { margin: 0; padding: 0 0 0 20px; border-top: 0; border-left: 1px solid var(--border); }
+.schedule-section + .schedule-section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.schedule-section h4 { margin: 0 0 12px; color: var(--primary); }
+.schedule-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
+.schedule-fields .field { min-width: 0; margin: 0; }
+.schedule-toggle { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.schedule-toggle input { width: 18px; height: 18px; accent-color: var(--primary); }
+.schedule-status { padding: 14px; margin: 16px 0 10px; background: var(--primary-soft); border-radius: 10px; }
+.schedule-status p { margin: 6px 0 0; font-size: 12px; color: var(--text-2); overflow-wrap: anywhere; }
+.schedule-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.schedule-section details { margin-top: 14px; }
+.schedule-section summary { cursor: pointer; margin-bottom: 10px; color: var(--text-2); }
+.writing-skill-option { margin-bottom: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+.writing-skills-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.writing-skill-option p { margin: 8px 0; }
+.skill-source { display: block; margin-top: 6px; font-size: 12px; color: var(--primary); }
+.diagnostic-result { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; font-size: 12px; padding: 12px; border-radius: 10px; background: var(--bg); }
+@media (max-width: 540px) { .schedule-fields { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) {
+  .writing-skills-options { grid-template-columns: minmax(0, 1fr); }
+  .autonomy-schedule-card > form.card-body { grid-template-columns: minmax(0, 1fr); }
+  .autonomy-schedule-card .schedule-section + .schedule-section { padding: 16px 0 0; border-left: 0; border-top: 1px solid var(--border); }
+}

@@ -3,7 +3,7 @@ import ctypes
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
-from desktop import wechat_driver as driver
+from desktop import wechat_clipboard as driver
 
 
 class ClipboardTest(unittest.TestCase):
@@ -21,7 +21,7 @@ class ClipboardTest(unittest.TestCase):
             GlobalUnlock=Mock(return_value=0), GlobalFree=Mock(return_value=None))
         for target, value in (('os.name', 'nt'), ('_load_user32', lambda: self.user),
                               ('_load_kernel32', lambda: self.kernel), ('time.sleep', Mock())):
-            context = patch('desktop.wechat_driver.' + target, value)
+            context = patch('desktop.wechat_clipboard.' + target, value)
             context.start()
             self.addCleanup(context.stop)
         driver._clipboard_write_state.sequence = None

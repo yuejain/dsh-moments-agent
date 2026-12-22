@@ -1,0 +1,107 @@
+/* ---------------------------------------------------------------- 12. 社交记忆（设置页卡片） */
+.chat-memory-card { border-top: 3px solid var(--primary); }
+.chat-memory-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
+.chat-memory-switches { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.chat-memory-switch { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.chat-memory-switch input { width: 17px; height: 17px; accent-color: var(--primary); }
+.chat-memory-switch.is-disabled { opacity: .55; cursor: not-allowed; }
+.chat-memory-hint { font-size: 10px; font-weight: 400; color: var(--text-4); }
+.chat-memory-stats { margin: 4px 0 12px; }
+.chat-memory-section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 10px; margin: 16px 0 10px; }
+.chat-memory-section-head strong { font-size: 12px; color: var(--text); }
+.chat-memory-section-head .field-help { margin: 0; }
+.chat-memory-list { display: flex; flex-direction: column; gap: 12px; }
+.chat-conversation { padding: 12px 13px; border: 1px solid var(--border); border-radius: 12px; background: rgba(15, 118, 110, .025); }
+.chat-conversation-top { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.chat-conversation-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12px; }
+.chat-conversation-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; margin-top: 5px; font-size: 10px; color: var(--text-4); }
+.chat-member-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin-top: 11px; }
+.chat-member { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 10px 11px; border: 1px solid var(--border); border-radius: 11px; background: var(--panel-solid); }
+.chat-member-head { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+.chat-member-alias { font-size: 12px; }
+.chat-member-real { font-size: 10px; color: var(--text-4); overflow-wrap: anywhere; }
+.chat-member-summary { margin: 0; font-size: 11px; line-height: 1.7; color: var(--text-2); overflow-wrap: anywhere; }
+.chat-member-summary.empty { color: var(--text-4); }
+.chat-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.chat-tag { padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); background: rgba(15, 118, 110, .04); font-size: 10px; color: var(--text-3); }
+.chat-tag.trait { color: var(--primary); border-color: rgba(15, 118, 110, .28); background: var(--primary-soft); }
+.chat-tag.topic { color: var(--info); border-color: rgba(36, 110, 135, .24); background: var(--info-soft); }
+.chat-member-meta { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 10px; color: var(--text-4); }
+.chat-member-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: auto; padding-top: 2px; }
+.chat-danger-btn { color: var(--danger); }
+.chat-skip-list { margin: 6px 0 0; padding-left: 18px; font-size: 11px; line-height: 1.75; color: var(--text-2); }
+.chat-skip-label { font-weight: 600; }
+.chat-memory-card .field-help { margin-bottom: 0; }
+@media (max-width: 540px) { .chat-member-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------------------------------------------------------------- 13. 自动配置卡片（首次配置第 06 步） */
+.auto-config-card { border: 1px solid var(--border); border-top: 3px solid var(--primary); border-radius: var(--radius-md); background: var(--panel-solid); box-shadow: var(--shadow-soft); overflow: hidden; }
+.auto-config-content { display: flex; flex-direction: column; }
+.auto-config-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 18px; padding: 17px 18px 14px; border-bottom: 1px solid var(--border); background: var(--grad-soft); }
+.auto-config-head-main { min-width: 0; flex: 1 1 320px; }
+.auto-config-title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 650; color: var(--primary); }
+.auto-config-title .icon { flex: 0 0 17px; }
+.auto-config-sub { margin: 7px 0 0; font-size: 12px; line-height: 1.7; color: var(--text-2); max-width: 660px; }
+.auto-config-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.auto-config-actions .badge { margin-right: 2px; }
+.auto-config-profile { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-3); }
+.auto-config-profile-input { width: 188px; height: 30px; padding: 4px 9px; font-size: 11px; }
+.auto-config-body { display: flex; flex-direction: column; gap: 13px; padding: 16px 18px 18px; }
+.auto-config-status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.auto-config-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(235px, 1fr)); gap: 8px 12px; }
+.auto-config-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 4px 10px; align-items: start; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; background: rgba(15, 118, 110, 0.03); }
+.auto-config-key { font-size: 10.5px; line-height: 1.55; color: var(--text-4); }
+.auto-config-val { font-size: 11.5px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }
+.auto-config-muted { margin: 0; font-size: 11px; line-height: 1.7; color: var(--text-4); }
+.auto-config-hint { display: flex; align-items: flex-start; gap: 7px; margin: 0; font-size: 11px; line-height: 1.7; color: var(--text-3); }
+.auto-config-hint .icon { flex: 0 0 13px; margin-top: 3px; color: var(--text-4); }
+.auto-config-changed { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.auto-config-changed-label { margin-right: 2px; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-4); }
+.auto-config-chip { padding: 2px 8px; border: 1px solid rgba(15, 118, 110, 0.26); border-radius: 99px; background: var(--primary-soft); color: var(--primary); font-family: var(--mono); font-size: 10px; overflow-wrap: anywhere; }
+.auto-config-messages { padding: 10px 12px; border: 1px solid rgba(148, 96, 24, 0.24); border-radius: 10px; background: var(--warn-soft); }
+.auto-config-messages.danger { border-color: rgba(184, 66, 76, 0.26); background: var(--danger-soft); }
+.auto-config-messages-title { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--warn); }
+.auto-config-messages.danger .auto-config-messages-title { color: var(--danger); }
+.auto-config-messages ul { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; padding-left: 18px; font-size: 11px; line-height: 1.65; color: var(--text-2); overflow-wrap: anywhere; }
+.auto-config-block { border: 1px solid var(--border); border-radius: 10px; background: #f6f9f4; overflow: hidden; }
+.auto-config-block summary { padding: 9px 12px; font-size: 11px; font-weight: 600; color: var(--text-2); cursor: pointer; }
+.auto-config-block summary:hover { background: #eef4ee; }
+.auto-config-block[open] summary { border-bottom: 1px solid var(--border); }
+.auto-config-pre { margin: 0; padding: 12px 14px; max-height: 340px; overflow: auto; font-family: var(--mono); font-size: 11px; line-height: 1.6; color: #34554b; white-space: pre; }
+.auto-config-loading { display: flex; align-items: center; gap: 9px; font-size: 12px; color: var(--text-3); }
+.auto-config-error { padding: 12px 14px; border: 1px solid rgba(184, 66, 76, 0.26); border-radius: 11px; background: var(--danger-soft); }
+.auto-config-error-title { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--danger); }
+.auto-config-error-msg { margin: 7px 0 0; font-size: 11.5px; line-height: 1.7; color: var(--text-2); overflow-wrap: anywhere; }
+.auto-config-error-code { display: inline-block; margin-top: 7px; padding: 2px 8px; border: 1px solid rgba(184, 66, 76, 0.28); border-radius: 6px; background: #fff; color: var(--danger); font-family: var(--mono); font-size: 10px; }
+.auto-config-applied { padding: 14px; border: 1px solid rgba(24, 112, 72, 0.3); border-radius: 12px; background: var(--ok-soft); }
+.auto-config-applied-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ok); }
+.auto-config-applied-text { margin: 8px 0 0; font-size: 11.5px; line-height: 1.7; color: var(--text-2); }
+.auto-config-backup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; padding: 9px 11px; border: 1px dashed var(--border-strong); border-radius: 9px; background: #fff; }
+.auto-config-backup-label { font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-4); }
+.auto-config-backup code { font-family: var(--mono); font-size: 10.5px; color: var(--text-2); overflow-wrap: anywhere; }
+.auto-config-warn-text { margin: 10px 0 0; font-size: 11px; line-height: 1.7; color: var(--warn); }
+@media (max-width: 900px) {
+  .auto-config-head { padding: 14px 14px 12px; }
+  .auto-config-body { padding: 14px 14px 16px; }
+}
+@media (max-width: 760px) {
+  .auto-config-head-main { flex: 1 1 100%; }
+  .auto-config-actions { width: 100%; }
+  .auto-config-profile { flex: 1 1 100%; }
+  .auto-config-profile-input { flex: 1 1 auto; width: auto; }
+  .auto-config-grid { grid-template-columns: minmax(0, 1fr); }
+  .auto-config-row { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+  .auto-config-pre { font-size: 10px; }
+}
+
+/* ---------------------------------------------------------------- 14. 首次启动自动配置引导 */
+/* 欢迎 Modal 复用 auto-config-* 的检测结果样式，这里只补充引导文案与布局。 */
+.firstrun-body { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
+.firstrun-body .auto-config-grid { margin: 0; }
+.firstrun-lead { margin: 0; max-width: 720px; font-size: 12.5px; line-height: 1.85; color: var(--text-2); }
+.firstrun-lead strong { color: var(--primary); font-weight: 650; }
+.firstrun-body .modal-warning { margin-top: 0; }
+.firstrun-body .auto-config-applied { border-radius: 11px; }
+@media (max-width: 760px) {
+  .firstrun-lead { font-size: 12px; }
+}
