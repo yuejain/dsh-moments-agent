@@ -53,9 +53,13 @@ export async function routeAdminRequest(
   if (method === 'GET' && pathname === '/api/thinking-api') {
     sendJson(response, 200, { ok: true, data: runtime.thinking.view() }); return;
   }
-  if (method === 'POST' && (pathname === '/api/thinking-api' || pathname === '/api/thinking-api/test')) {
-    const { provider } = await readBody(request);
-    const data = pathname.endsWith('/test') ? await runtime.probeThinking(provider) : await runtime.thinking.select(provider);
+  if (method === 'POST' && ['/api/thinking-api', '/api/thinking-api/test', '/api/thinking-api/models',
+    '/api/thinking-api/forget'].includes(pathname)) {
+    const form = await readBody(request);
+    const data = pathname.endsWith('/models') ? await runtime.thinkingModels(form)
+      : pathname.endsWith('/test') ? await runtime.probeThinking(form)
+        : pathname.endsWith('/forget') ? runtime.thinking.forget(form.provider)
+          : await runtime.thinking.select(form);
     sendJson(response, 200, { ok: true, data }); return;
   }
   if (method === 'GET' && pathname === '/api/writing-skills') {

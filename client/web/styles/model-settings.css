@@ -1,0 +1,35 @@
+.model-card { container-type: inline-size; }
+.model-card [hidden] { display: none !important; }
+.model-card .card-head { flex-wrap: wrap; }
+.model-card .model-active { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.model-fields { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 13px 18px; }
+.model-field { min-width: 0; }
+.model-built-in .model-field:first-child { grid-column: 1 / -1; }
+.model-field:has(#text-key), .model-field:has(#text-model-id), .model-field:has(#text-url), .model-key-info,
+.model-fields:has(#text-provider option:checked[value="custom"]) .model-field:has(#text-model) { grid-column: 1 / -1; }
+.model-input { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.model-input .btn { flex-shrink: 0; min-height: 38px; }
+.model-input :is(.select,.input) { flex: 1; min-width: 0; height: 40px; padding: 8px 11px; border-radius: 9px; }
+.model-input .select-wrap { min-width: 0; flex: 1; }
+.model-input .select { padding-right: 34px; }
+.model-card input[type=password] { font-family: inherit; }
+.model-input:has(#text-key) { position: relative; }
+.model-input #text-key { padding-right: 65px; }
+.model-input #text-key + button { position: absolute; right: 2px; color: var(--primary); min-height: 34px; }
+.model-key-info, .model-actions, .model-buttons { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.model-key-info { justify-content: space-between; margin-top: -7px; color: var(--text-3); font-size: 12px; }
+.model-key-info .btn { padding: 0; min-height: 20px; color: #ad3542; }
+.model-actions { margin-top: 13px; padding-top: 13px; border-top: 1px solid var(--border); }
+.model-note, .model-status { color: var(--text-3); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; }
+.model-note { margin: 12px 0 0; }
+.model-status { flex: 1 1 175px; }
+.model-status:empty { display: none; }
+.model-status[data-tone=ok] { color: var(--primary); }
+.model-status[data-tone=error] { color: #ad3542; }
+.model-buttons { margin-left: auto; justify-content: flex-end; }
+.model-buttons button { min-height: 36px; }
+@container (max-width: 610px) {
+  .model-fields { grid-template-columns: minmax(0,1fr); }
+  .model-status { flex-basis: 100%; }
+  .model-card .card-head, .model-card .card-body { padding-inline: 14px; }
+}

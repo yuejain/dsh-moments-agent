@@ -91,7 +91,8 @@ export class MomentsRuntime {
 
   deleteMemory(memoryId: string): void { this.context.deps.store.deleteMemory(memoryId); }
 
-  probeThinking(provider: unknown) { return this.context.thinking.probe(provider, this.context.abort.signal); }
+  probeThinking(form: unknown) { return this.context.thinking.probe(form, this.context.abort.signal); }
+  thinkingModels(form: unknown) { return this.context.thinking.models(form, this.context.abort.signal); }
 
   persona(): PersonaDocument {
     return persona(this.context);

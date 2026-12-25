@@ -82,7 +82,8 @@ function stopPolling() {
 }
 
 function hasSettingsEdits() {
-  return state.automationDirty || state.clientSettingsDirty || state.personaDirty || state.writingSkillsDirty;
+  return state.automationDirty || state.clientSettingsDirty || state.personaDirty || state.writingSkillsDirty ||
+    !!document.querySelector('#text-model-settings[data-dirty="true"]');
 }
 
 function discardSettingsEdits() {

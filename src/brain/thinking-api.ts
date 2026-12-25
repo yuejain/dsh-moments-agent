@@ -1,118 +1,136 @@
-import { readFile } from 'node:fs/promises';
 import { completeLocal, localModel, localTextInstalled } from './local-text.js';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
 import type { LlmRequest, LlmResponse } from '../adapters/types.js';
 import { MomentsError } from '../domain/result.js';
 import type { MomentsStore } from '../storage/store.js';
+import { TextCredentials, seal, suppliedKey, type Saved } from './text-credentials.js';
+import { generateText, listRemoteModels, type Target } from './text-transport.js';
+import { invalid, isLocal, normalizeForm, provider, providers, resolveConnection, validModel,
+  type External, type Form, type Provider } from './text-providers.js';
 
-const services = {
-  deepseek: { url: 'https://api.deepseek.com/chat/completions', model: 'deepseek-flash', key: 'DEEPSEEK_API_KEY' },
-  gemini: { url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-4-hydrogen', key: 'GEMINI_API_KEY' },
-} as const;
-type External = keyof typeof services;
-type Provider = External | 'dsh' | 'local';
 const setting = 'thinking_api_provider';
-
-function provider(value: unknown): Provider {
-  if (value === 'deepseek' || value === 'gemini' || value === 'dsh' || value === 'local') return value;
-  throw new MomentsError('INVALID_INPUT', '未知的朋友圈思考服务');
-}
+const slot = (id: External) => 'thinking_api_config_' + id;
+type Storage = Pick<MomentsStore, 'getSetting' | 'setSetting'> & Partial<Pick<MomentsStore, 'runInTransaction'>>;
 
 export class ThinkingApi {
-  constructor(private readonly store: Pick<MomentsStore, 'getSetting' | 'setSetting'>,
-    private readonly env: Readonly<Record<string, string | undefined>>,
-    private readonly timeoutMs: number, private readonly maxTokens: number) {}
+  private readonly credentials: TextCredentials;
+  private updating = false;
+
+  constructor(private readonly store: Storage, private readonly env: Readonly<Record<string, string | undefined>>,
+    private readonly timeoutMs: number, private readonly maxTokens: number) {
+    this.credentials = new TextCredentials(env);
+  }
 
   selected(): Provider { return provider(this.store.getSetting(setting) ?? 'dsh'); }
 
-  private model(id: External): string {
-    return this.env['DSH_MOMENTS_' + id.toUpperCase() + '_MODEL']?.trim() || services[id].model;
+  private saved(id: External): Saved {
+    const raw = this.store.getSetting(slot(id));
+    const p = providers[id];
+    if (raw) {
+      const cfg = JSON.parse(raw) as Saved;
+      // A preset never inherits a user-supplied endpoint or a different protocol.
+      return id === 'custom' ? cfg : { ...cfg, baseUrl: p.baseUrl, protocol: p.protocol };
+    }
+    const model = this.env['DSH_MOMENTS_' + id.toUpperCase() + '_MODEL']?.trim() || p.models[0] || '';
+    return { model, baseUrl: p.baseUrl, protocol: p.protocol };
   }
 
-  private keyFile(id: External): string | undefined {
-    if (process.platform === 'win32' && process.env.LOCALAPPDATA)
-      return path.join(process.env.LOCALAPPDATA, 'DSH-Moments', 'keys', id + '.dpapi');
-    return undefined;
-  }
-
-  private configured(id: External): boolean {
-    const file = this.keyFile(id);
-    return !!this.env[services[id].key]?.trim() || !!file && existsSync(file);
+  private info(id: External) {
+    const saved = this.saved(id);
+    const source = this.credentials.source(id, saved);
+    const preset = providers[id];
+    return {
+      id, name: preset.name, keyEnv: preset.keyEnv, models: preset.models,
+      baseUrl: saved.baseUrl, protocol: saved.protocol, model: saved.model, keySource: source,
+      configured: !!saved.model && !!saved.baseUrl && (source !== 'none' || isLocal(saved.baseUrl)),
+    };
   }
 
   view() {
-    const external = (['deepseek', 'gemini'] as const).map(id => ({
-      id, model: this.model(id), keyEnv: services[id].key, configured: this.configured(id),
-    }));
-    return { active: this.selected(), services: [
-      ...external, { id: 'local', model: localModel, configured: localTextInstalled() },
+    return { active: this.selected(), version: 2, services: [
+      ...(Object.keys(providers) as External[]).map(id => this.info(id)),
+      { id: 'local', name: '本机离线模型', model: localModel, configured: localTextInstalled() },
     ] };
   }
 
+  creativeStatus() {
+    const id = this.selected();
+    return id === 'local' || id === 'dsh' ? null : this.info(id);
+  }
+
+  private async target(id: External, form: Form, listing = false): Promise<Target> {
+    const saved = this.saved(id);
+    const cfg = resolveConnection(id, saved, form);
+    if (!listing && !validModel(cfg.model)) invalid('请选择模型或填写有效的模型 ID');
+    const same = cfg.baseUrl === saved.baseUrl && cfg.protocol === saved.protocol;
+    const key = suppliedKey(form.apiKey) || (same ? await this.credentials.read(id, saved) : '');
+    if (!key && !isLocal(cfg.baseUrl)) {
+      throw new MomentsError('LLM_UNAVAILABLE', same ? '请先填写此服务的 API Key' : '接口地址或协议已变更，请重新填写 API Key');
+    }
+    if (key.length >= 8 && (cfg.baseUrl.includes(key) || cfg.model.includes(key))) invalid('请仅在 API Key 栏输入密钥');
+    return { id, ...cfg, key };
+  }
+
   async select(value: unknown) {
+    if (this.updating) throw new MomentsError('CONFLICT', '正在保存模型配置，请稍后再试');
+    this.updating = true;
+    try {
+      const form = normalizeForm(value);
+      const id = provider(form.provider);
+      let update: Saved | undefined;
+      if (id === 'dsh' || id === 'local') {
+        if (form.apiKey || form.model || form.baseUrl || form.protocol) invalid('该服务不接受额外的连接设置');
+        if (id === 'local' && !localTextInstalled()) throw new MomentsError('LLM_UNAVAILABLE', '请安装本机 Qwen 模型');
+      } else {
+        const { model, baseUrl, protocol, key } = await this.target(id, form);
+        const old = this.saved(id);
+        update = { model, baseUrl, protocol };
+        if (suppliedKey(form.apiKey)) update.sealed = await seal(id, update, key);
+        else if (baseUrl === old.baseUrl && protocol === old.protocol) update.sealed = old.sealed;
+      }
+      const write = () => {
+        if (id !== 'dsh' && id !== 'local' && update) this.store.setSetting(slot(id), JSON.stringify(update));
+        this.store.setSetting(setting, id);
+      };
+      if (this.store.runInTransaction) this.store.runInTransaction(write);
+      else write();
+      return this.view();
+    } finally { this.updating = false; }
+  }
+
+  forget(value: unknown) {
+    if (this.updating) throw new MomentsError('CONFLICT', '请等待保存完成');
     const id = provider(value);
-    if (id === 'local') {
-      if (!localTextInstalled()) throw new MomentsError('LLM_UNAVAILABLE', '请安装本机 Qwen 模型');
-    } else if (id !== 'dsh') await this.key(id);
-    this.store.setSetting(setting, id);
+    if (id === 'local' || id === 'dsh') return invalid('此服务不使用独立密钥');
+    if (this.selected() === id) return invalid('请先切换到其他服务，再移除此密钥');
+    const saved = this.saved(id);
+    if (!saved.sealed) return invalid('没有通过面板保存的密钥');
+    delete saved.sealed;
+    this.store.setSetting(slot(id), JSON.stringify(saved));
     return this.view();
   }
 
-  private async key(id: External): Promise<string> {
-    const key = this.env[services[id].key]?.trim();
-    if (key) return key;
-    const file = this.keyFile(id);
-    if (file && existsSync(file)) {
-      try {
-        const blob = await readFile(file);
-        const script = "Add-Type -AssemblyName System.Security; $bytes=[Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($env:DSH_PROTECTED_KEY),$null,'CurrentUser'); [Console]::Write([Text.Encoding]::UTF8.GetString($bytes))";
-        const shell = path.join(process.env.SystemRoot || 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe');
-        const { stdout } = await promisify(execFile)(shell, ['-NoProfile', '-NonInteractive', '-Command', script],
-          { windowsHide: true, timeout: 8000, env: { ...process.env, DSH_PROTECTED_KEY: blob.toString('base64') } });
-        if (!stdout.trim()) throw new Error();
-        return stdout.trim();
-      } catch { throw new MomentsError('LLM_UNAVAILABLE', '当前 Windows 用户无法读取已保存的思考 API 密钥'); }
-    }
-    throw new MomentsError('LLM_UNAVAILABLE', '请在 DSH 宿主环境配置 ' + services[id].key + ' 并重启 DSH');
+  async models(value: unknown, signal: AbortSignal) {
+    const form = normalizeForm(value);
+    const id = provider(form.provider);
+    if (id === 'dsh' || id === 'local') return invalid('此服务无需拉取模型');
+    const target = await this.target(id, form, true);
+    return listRemoteModels(target, AbortSignal.any([signal, AbortSignal.timeout(20000)]));
   }
 
   async complete(id: External | 'local', request: LlmRequest): Promise<LlmResponse> {
     if (id === 'local') return completeLocal(request, this.timeoutMs);
     if (!['idea', 'compose'].includes(request.purpose ?? '') || !request.creativePrompt?.trim())
       throw new MomentsError('INVALID_INPUT', '独立 API 需要明确的选题或正文请求');
-    const key = await this.key(id);
-    const signal = AbortSignal.any([AbortSignal.timeout(this.timeoutMs), ...(request.signal ? [request.signal] : [])]);
-    const messages = [{ role: 'user', content: request.creativePrompt }];
-    try {
-      const response = await fetch(services[id].url, {
-        method: 'POST', redirect: 'error', signal,
-        headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: this.model(id), messages, stream: false, max_tokens: request.maxTokens ?? this.maxTokens,
-          ...(id === 'deepseek' ? { thinking: { type: 'enabled' } } : {}) }),
-      });
-      if (!response.ok) {
-        await response.body?.cancel();
-        throw new MomentsError('LLM_UNAVAILABLE', response.status === 402 ? id + ' 余额不足，请充值或在设置切换模型' : id + ' 思考接口返回 HTTP ' + response.status,
-          { retryable: response.status === 429 || response.status >= 500 });
-      }
-      const result = await response.json() as { choices?: { message?: { content?: unknown } }[] };
-      const text = result?.choices?.[0]?.message?.content;
-      if (typeof text !== 'string' || !text.trim()) throw new MomentsError('LLM_INVALID_OUTPUT', id + ' 未返回选题内容');
-      return { text, model: this.model(id), provider: id };
-    } catch (error) {
-      if (error instanceof MomentsError) throw error;
-      throw new MomentsError('LLM_UNAVAILABLE', id + (signal.aborted ? ' 思考请求已取消或超时' : ' 思考接口请求失败'));
-    }
+    return generateText(await this.target(id, {}), request, this.timeoutMs, this.maxTokens);
   }
 
   async probe(value: unknown, signal: AbortSignal) {
-    const id = provider(value);
-    if (id === 'dsh') throw new MomentsError('INVALID_INPUT', '请选择独立 API');
-    const result = await this.complete(id, { purpose: 'idea', signal,
-      creativePrompt: 'Return only the word OK.', messages: [] });
+    const form = normalizeForm(value);
+    const id = provider(form.provider);
+    if (id === 'dsh') return invalid('请选择独立 API');
+    const req: LlmRequest = { purpose: 'idea', signal, creativePrompt: 'Return only the word OK.', messages: [] };
+    const result = id === 'local' ? await this.complete(id, req)
+      : await generateText(await this.target(id, form), req, Math.min(65000, this.timeoutMs), Math.min(1024, this.maxTokens));
     return { provider: result.provider, model: result.model, responded: true };
   }
 }

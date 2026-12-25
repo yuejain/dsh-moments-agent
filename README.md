@@ -6,7 +6,7 @@
 
 ## 安装并连接微信
 
-1. 下载 [0.3.8 插件包和 SHA-256 校验文件](https://github.com/yuejain/dsh-moments-agent/releases/tag/v0.3.8)。选择 `dsh-moments-agent-0.3.8.tgz`。源码压缩包不含构建产物和本机 OCR 依赖。
+1. 使用本地构建的 `dsh-moments-agent-0.3.9.tgz`，或从 [发布页](https://github.com/yuejain/dsh-moments-agent/releases) 下载所需版本的插件包并核对 SHA-256。模型配置面板需要 0.3.9 及以上版本。源码压缩包不含构建产物和本机 OCR 依赖。
 2. 在 DSH 的插件管理里安装本地包，重启或重载插件。已有部署先备份数据目录、桌面 profile 配置和客户端设置。
 3. 在 Windows x64 上登录微信，确认只有一个目标账号。把微信留在后台，返回 DSH，点左侧 **朋友圈 → 打开朋友圈**。出现管理员提示时核对 DSH 自带的 Python。工作台不会另外打开浏览器。
 4. 在 **概览** 检查微信通道、桌面执行器、模型和配图服务。微信通道会检查登录状态、交互桌面、版本和账号。连接正常后，先用仅准备模式确认编辑器中的正文、图片和可见范围。
@@ -24,16 +24,23 @@
 
 ### 选择文字模型
 
-打开 **设置 → 创作与模型 → 朋友圈思考 API**。模型选择即时生效，手动创作与定时创作共用设置。
+打开 **朋友圈 → 设置 → 创作与模型 → 文本生成模型**。右上角显示当前生效的模型。
 
-| 选择 | 选题和正文 | 文字审核 | 需要的配置 |
-| --- | --- | --- | --- |
-| DSH 默认 | DSH | DSH | 宿主模型可用 |
-| DeepSeek | 独立 API | DSH | `DEEPSEEK_API_KEY` |
-| Gemini | 独立 API | DSH | `GEMINI_API_KEY` |
-| 本机离线模型 | Qwen3-4B | Qwen3-4B | 先安装下方运行库和权重 |
+1. 在 **服务商** 下拉栏中选择服务。默认使用 DSH 时，点击 **配置 API Key** 可直接打开 DeepSeek 设置，再按需切换服务商。
+2. 在 **API Key** 输入框粘贴密钥。选择预设模型，或点击 **拉取模型**。服务商没有返回列表时，选择 **手动输入模型 ID**。豆包也可填写接入点 ID。
+3. **测试连接** 会发送一条很短的请求，可能产生费用。测试不改变现有设置。点击 **保存并使用** 后，下一次手动或定时创作即生效，无需重启。
+4. 替换密钥时输入新值，留空会沿用同一服务已有的密钥。如需移除面板保存的密钥，先切换到其他服务并保存，再选回原服务并点击 **移除已存密钥**。
 
-独立接口只接收单条用户创作提示，不附加 DSH 工具说明、工具定义或系统前缀。测试连接会产生一次模型请求。可用 `DSH_MOMENTS_DEEPSEEK_MODEL` 或 `DSH_MOMENTS_GEMINI_MODEL` 指定模型。设置环境变量后重启 DSH，也可使用当前 Windows 用户的 DPAPI 加密密钥文件。不要将明文密钥写进项目。
+| 服务 | 选题与正文 | 文字审核 |
+| --- | --- | --- |
+| DSH 默认模型 | DSH | DSH |
+| 云端预设 | DeepSeek、通义千问、Kimi、智谱、豆包、MiniMax、混元、千帆、硅基流动、OpenAI、Claude、Gemini、Grok、OpenRouter、Mistral、Groq | DSH |
+| 本地服务与自定义接口 | Ollama、LM Studio 或自行填写的接口 | DSH |
+| 本机离线模型 | Qwen3-4B | Qwen3-4B |
+
+**自定义接口** 支持 OpenAI Chat Completions、OpenAI Responses 和 Anthropic Messages。填写基础地址，例如 `https://example.com/v1`。远程接口需要 HTTPS 和密钥。本机回环地址支持 HTTP，服务不要求认证时可留空密钥。更换地址或协议后需单独配置密钥。独立接口仅接收选题或正文所需的一条用户提示，不附带 DSH 的工具说明、工具定义或系统前缀。
+
+面板用 Windows DPAPI 为当前用户加密保存密钥，重新打开时只显示配置来源。面板密钥优先，其次为服务商对应的环境变量，最后兼容 DeepSeek 与 Gemini 的旧版本机加密文件。原有 `DEEPSEEK_API_KEY`、`GEMINI_API_KEY` 和模型默认值 `DSH_MOMENTS_DEEPSEEK_MODEL`、`DSH_MOMENTS_GEMINI_MODEL` 可继续使用。更改环境变量后需要重启 DSH。
 
 需要离线文字创作时，在解压后的插件目录或源码根目录运行以下 PowerShell 命令。脚本下载 CPU 版 llama.cpp 和量化权重，逐个校验 SHA-256，安装在当前用户的 `%LOCALAPPDATA%\DSH-Moments\llama`。安装后在设置中选择本机模型。
 

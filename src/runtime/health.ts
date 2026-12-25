@@ -43,7 +43,8 @@ function imageReadiness(capabilities: readonly ImageProviderCapabilities[]): Ada
 }
 
 export async function health(ctx: RuntimeContext): Promise<import('../domain/types.js').HealthSnapshot> {
-  const [llmHealth, imageCaps, desktopHealth, desktopSession, wechatHealth] = await Promise.all([
+  const creative = ctx.thinking.creativeStatus();
+  const [reviewHealth, imageCaps, desktopHealth, desktopSession, wechatHealth] = await Promise.all([
     ctx.thinking.selected() === 'local'
       ? localTextInstalled()
         ? { status: 'ok' as const, message: '本地文字创作与审核：' + localModel }
@@ -55,6 +56,11 @@ export async function health(ctx: RuntimeContext): Promise<import('../domain/typ
     ctx.deps.wechat?.checkHealth().catch((): AdapterHealth => ({ status: 'unavailable', message: 'WeChatAgent 健康检查失败' }))
       ?? { status: 'not_configured' as const, message: '未启用 WeChatAgent 适配器' },
   ]);
+  const llmHealth: AdapterHealth = !creative ? reviewHealth : {
+    status: creative.configured ? reviewHealth.status : 'unavailable',
+    message: creative.name + ' · ' + creative.model + (creative.configured ? '（已配置）' : '（缺少配置）') +
+      '。文字审核使用 DSH。' + reviewHealth.message,
+  };
   const desktop: AdapterHealth =
     desktopHealth === null
       ? { status: 'unavailable', message: '桌面执行器不可用' }

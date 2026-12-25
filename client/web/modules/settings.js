@@ -16,41 +16,7 @@ import { buildAutonomyScheduleCard } from "./schedule-settings.js";
 import { buildClientConfigCard, buildConnectionInfoCard, buildSetupEntryCard } from "./connection-settings.js";
 import { buildDiscoveryCard } from "./discovery-settings.js";
 
-function buildThinkingCard(result) {
-  const body = h('div', { class: 'card-body' });
-  const card = h('section', { class: 'card' }, h('div', { class: 'card-head' },
-    h('h3', { class: 'card-title' }, '朋友圈思考 API')), body);
-  if (result.status !== 'fulfilled') {
-    body.textContent = '当前插件未提供独立思考接口。';
-    return card;
-  }
-  const data = result.value;
-  const names = { dsh: 'DSH 默认模型', deepseek: 'DeepSeek', gemini: 'Gemini', local: '本机离线模型' };
-  const status = h('p', { role: 'status' }, '当前使用 ' + names[data.active]);
-  body.append(status, h('p', {}, '独立 API 只处理选题和正文，文字审核仍用 DSH。选择本机模型后，三步均离线运行。'));
-  for (const service of [{ id: 'dsh', configured: true }, ...data.services]) {
-    const label = [names[service.id], service.model].filter(Boolean).join(' · ');
-    const active = service.id === data.active;
-    const activate = h('button', { type: 'button', class: 'btn btn-sm', disabled: active || !service.configured }, active ? '使用中' : '使用');
-    const test = h('button', { type: 'button', class: 'btn btn-sm', disabled: !service.configured }, '测试连接');
-    async function perform(button, testing) {
-      button.disabled = true;
-      try {
-        const response = await request('/proxy/api/thinking-api' + (testing ? '/test' : ''),
-          { method: 'POST', body: { provider: service.id }, timeout: 100000 });
-        if (testing) status.textContent = response.model + ' 已返回响应。';
-        else await refreshCurrent(true);
-      } catch (error) { status.textContent = describeError(error).detail || error.message; }
-      finally { button.disabled = false; }
-    }
-    activate.onclick = () => perform(activate, false);
-    test.onclick = () => perform(test, true);
-    body.appendChild(h('div', { class: 'local-action' }, h('div', { class: 'control-text' },
-      h('div', { class: 'control-name' }, label), service.configured ? null :
-        h('div', { class: 'control-desc' }, service.id === 'local' ? '运行 scripts/install-local-text.ps1 安装' : '需配置 ' + service.keyEnv)), service.id === 'dsh' ? null : test, activate));
-  }
-  return card;
-}
+import { buildThinkingCard } from "./model-settings.js";
 
 async function renderSettings(token) {
   const page = $('#page');
@@ -106,8 +72,9 @@ async function renderSettings(token) {
   if (connError) {
     root.appendChild(buildErrorCard(connError, { onRetry: () => refreshCurrent(true), retryLabel: '重新连接' }));
   }
+  const pendingModel = document.querySelector('#text-model-settings[data-dirty="true"]');
   const groups = [
-    ['creation', '创作与模型', [buildThinkingCard(thinkingResult), buildPersonaCard(personaResult), buildWritingSkillsCard(writingSkillsResult)]],
+    ['creation', '创作与模型', [pendingModel || buildThinkingCard(thinkingResult), buildPersonaCard(personaResult), buildWritingSkillsCard(writingSkillsResult)]],
     ['memory', '社交记忆', [buildChatMemoryCard(chatMemoryResult), buildMemoryCard()]],
     ['publishing', '发表与调度', [buildPublishModeCard(), buildControlPanelCard(), buildAutonomyScheduleCard(automationResult)]],
     ['desktop', '桌面执行器', [buildDesktopConnectionCard(executorResult), buildInputModeCard(executorResult)]],
