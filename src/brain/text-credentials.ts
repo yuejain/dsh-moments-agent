@@ -1,9 +1,10 @@
 import { spawn } from 'node:child_process';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { MomentsError } from '../domain/result.js';
-import { invalid, providers, type Connection, type External } from './text-providers.js';
+import { invalid, providers, type Connection, type ContextMode, type External } from './text-providers.js';
 
 const failure = () => new MomentsError('LLM_UNAVAILABLE', '无法使用当前 Windows 用户的密钥存储，请重新输入 API Key 或使用环境变量。');
 
@@ -47,12 +48,22 @@ export function seal(id: External, cfg: Connection, key: string) {
   return dpapi('Protect', Buffer.from(key).toString('base64'), scope(id, cfg));
 }
 
-export type Saved = Connection & { sealed?: string };
+export type Saved = Connection & { sealed?: string; contextMode?: ContextMode };
 function legacyPath(id: External) {
   if ((id === 'deepseek' || id === 'gemini') && process.platform === 'win32' && process.env.LOCALAPPDATA) {
     return path.join(process.env.LOCALAPPDATA, 'DSH-Moments', 'keys', id + '.dpapi');
   }
   return '';
+}
+
+// The idea and body of one draft can use the same Windows credential. Never
+// retain it across jobs, across a replacement, or in a process-wide key cache.
+const draftKeys = new AsyncLocalStorage<Map<string, string>>();
+
+export async function withDraftCredentials<T>(create: () => Promise<T>): Promise<T> {
+  const keys = new Map<string, string>();
+  try { return await draftKeys.run(keys, create); }
+  finally { keys.clear(); }
 }
 
 export class TextCredentials {
@@ -72,9 +83,18 @@ export class TextCredentials {
     if (source === 'none') return '';
     try {
       const encoded = saved.sealed ?? (await readFile(legacyPath(id))).toString('base64');
-      const result = await dpapi('Unprotect', encoded, saved.sealed ? scope(id, saved) : '');
+      const binding = scope(id, saved);
+      const cache = draftKeys.getStore();
+      const keyId = binding + (saved.sealed ? '/saved/' : '/legacy/') + encoded;
+      const existing = cache?.get(keyId);
+      if (existing) {
+        cache?.delete(keyId);
+        return existing;
+      }
+      const result = await dpapi('Unprotect', encoded, saved.sealed ? binding : '');
       const key = suppliedKey(Buffer.from(result, 'base64').toString('utf8'));
       if (!key) throw failure();
+      cache?.set(keyId, key);
       return key;
     } catch { throw failure(); }
   }

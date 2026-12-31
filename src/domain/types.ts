@@ -315,7 +315,7 @@ export interface PublishedPostRecord {
 
 export interface PersonaMemoryRecord {
   readonly memoryId: string;
-  readonly kind: 'persona' | 'episodic' | 'semantic' | 'operational';
+  readonly kind: 'persona' | 'episodic' | 'semantic' | 'operational' | 'material';
   readonly key: string;
   readonly value: string;
   readonly createdAt: string;

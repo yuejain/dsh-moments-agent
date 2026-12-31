@@ -13,6 +13,7 @@ const field = (label, input, action = null) => h('div', { class: 'model-field' }
   h('div', { class: 'model-input' },
     input.tagName === 'SELECT' ? h('div', { class: 'select-wrap' }, input) : input, action));
 const sourceLabels = { saved: '已加密保存', environment: '使用环境变量', legacy: '使用本机密钥' };
+const contextLabels = { task: '关闭 · 仅创作任务', persona: '仅人格', materials: '人格与授权素材' };
 
 function localAddress(address) {
   try { return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(address).hostname); }
@@ -49,6 +50,8 @@ export function buildThinkingCard(result) {
   const base = h('input', { class: 'input', id: 'text-url', type: 'url', autocomplete: 'off', spellcheck: 'false',
     placeholder: 'https://example.com/v1', maxlength: 1024 });
   const model = select('text-model');
+  const context = select('text-context', ...Object.entries(contextLabels).map(([id, label]) => option(id, label)));
+  const contextField = field('人格注入', context);
   const modelId = h('input', { class: 'input', id: 'text-model-id', autocomplete: 'off', spellcheck: 'false', maxlength: 256 });
   const key = h('input', { type: 'password', id: 'text-key', class: 'input', autocomplete: 'new-password',
     autocapitalize: 'off', spellcheck: 'false', maxlength: 4096 });
@@ -68,7 +71,7 @@ export function buildThinkingCard(result) {
   const status = h('div', { class: 'model-status', role: 'status', 'aria-live': 'polite' });
   const info = h('div', { class: 'model-key-info' }, keyInfo, remove);
   const fields = h('div', { class: 'model-fields' }, field('服务商', provider), protocolField, baseField,
-    modelField, idField, keyField, info);
+    modelField, idField, keyField, info, contextField);
   body.append(fields, note, h('div', { class: 'model-actions' }, status,
     h('div', { class: 'model-buttons' }, configure, test, save)));
   let busy = false;
@@ -95,10 +98,12 @@ export function buildThinkingCard(result) {
     const keyed = optional || !!source || !!key.value.trim();
     const canRequest = ext && !!address && keyed;
     const ready = ext ? canRequest && !!chosenModel() : s.configured;
-    const edited = s.id !== data.active || (ext && (!unchanged || chosenModel() !== s.model || !!key.value));
+    const edited = s.id !== data.active || (ext && (!unchanged || chosenModel() !== s.model || !!key.value ||
+      context.value !== (s.contextMode ?? 'task')));
     card.dataset.dirty = String(edited || busy);
     fields.classList.toggle('model-built-in', !ext);
     modelField.hidden = keyField.hidden = info.hidden = !ext;
+    contextField.hidden = !ext || !s.contextMode;
     protocolField.hidden = baseField.hidden = !custom();
     idField.hidden = !ext || model.value !== manual;
     configure.hidden = ext;
@@ -111,8 +116,11 @@ export function buildThinkingCard(result) {
     remove.title = data.active === s.id ? '切换到其他服务后可移除' : '';
     note.textContent = s.id === 'dsh' ? '使用 DSH 配置的模型完成选题、正文和审核。'
       : s.id === 'local' ? (s.configured ? s.model + ' · 选题、正文和审核均在本机完成。' : '请先运行 scripts/install-local-text.ps1 安装本机模型。')
-        : '选题和正文使用此模型，审核仍由 DSH 完成。测试连接会发起一次模型请求。';
-    for (const control of [provider, protocol, base, model, modelId, key, reveal, configure]) control.disabled = busy;
+        : (!s.contextMode ? '重载 DSH 插件后可配置人格注入。' : context.value === 'task' ? '选题和正文只发送创作任务。'
+          : '选题和正文会向此接口发送已保存的 SOUL 表达设定' +
+            (context.value === 'materials' ? '。选题时另发最近 6 条授权素材的名称和内容，写稿只保留入选依据。' : '。')) +
+          '审核由 DSH 完成。测试连接只请求回复 OK。';
+    for (const control of [provider, protocol, base, model, modelId, context, key, reveal, configure]) control.disabled = busy;
     pull.disabled = busy || !canRequest;
     test.disabled = busy || !ready;
     save.disabled = busy || !ready || !edited;
@@ -130,6 +138,7 @@ export function buildThinkingCard(result) {
     hideKey();
     base.value = s.baseUrl || '';
     protocol.value = s.protocol || 'chat';
+    context.value = s.contextMode ?? 'task';
     modelId.placeholder = s.id === 'doubao' ? '输入模型 ID 或 ep- 开头的接入点 ID' : '输入服务商提供的完整模型 ID';
     models([...(s.models || []), ...(s.model ? [s.model] : [])], s.model || '');
     message();
@@ -139,13 +148,15 @@ export function buildThinkingCard(result) {
     data = view;
     for (const s of data.services) services.set(s.id, s);
     const active = services.get(data.active);
-    current.textContent = '使用中 · ' + active.name + (active.model ? ' / ' + active.model : '');
+    current.textContent = '使用中 · ' + active.name + (active.model ? ' / ' + active.model : '') +
+      (active.contextMode ? ' · ' + contextLabels[active.contextMode] : '');
     setChildren(provider, serviceOptions(services));
     provider.value = choice;
     changeProvider();
   }
   function payload() {
     return { provider: provider.value, ...(external() ? { model: chosenModel(), apiKey: key.value.trim() } : {}),
+      ...(external() && selected().contextMode ? { contextMode: context.value } : {}),
       ...(custom() ? { baseUrl: base.value.trim(), protocol: protocol.value } : {}) };
   }
   async function perform(action) {
@@ -167,7 +178,8 @@ export function buildThinkingCard(result) {
       } else {
         const { saved } = await saveAndReadBack(() => request(endpoint, opts), () => request(endpoint),
           view => view.active === provider.value && (!external() || view.services.some(s =>
-            s.id === provider.value && s.configured && s.model === chosenModel() && (!key.value || s.keySource === 'saved'))));
+            s.id === provider.value && s.configured && s.model === chosenModel() &&
+            (!selected().contextMode || s.contextMode === context.value) && (!key.value || s.keySource === 'saved'))));
         load(saved);
         message('已保存，下一次创作使用此模型。', 'ok');
       }
@@ -187,16 +199,17 @@ export function buildThinkingCard(result) {
     if (key.type === 'text') hideKey();
     else { key.type = 'text'; reveal.textContent = '隐藏'; reveal.setAttribute('aria-pressed', 'true'); }
   };
-  for (const control of [protocol, base, model, modelId, key]) control.addEventListener('input', () => {
+  for (const control of [protocol, base, model, modelId, context, key]) control.addEventListener('input', () => {
     if (control === protocol || control === base) {
       key.value = '';
+      context.value = 'task';
       hideKey();
       models([], chosenModel());
     }
     message();
     update();
   });
-  for (const control of [protocol, model]) control.addEventListener('change', update);
+  for (const control of [protocol, model, context]) control.addEventListener('change', update);
   pull.onclick = () => perform('models');
   test.onclick = () => perform('test');
   save.onclick = () => perform('save');

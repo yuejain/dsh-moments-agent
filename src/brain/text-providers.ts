@@ -40,7 +40,9 @@ export const providers = {
 export type External = keyof typeof providers;
 export type Provider = External | 'dsh' | 'local';
 export type Connection = { model: string; baseUrl: string; protocol: Protocol };
-export type Form = { provider?: unknown; model?: unknown; baseUrl?: unknown; protocol?: unknown; apiKey?: unknown };
+export type ContextMode = 'task' | 'persona' | 'materials';
+export type Form = { provider?: unknown; model?: unknown; baseUrl?: unknown; protocol?: unknown; apiKey?: unknown;
+  contextMode?: ContextMode };
 
 export function invalid(message: string): never {
   throw new MomentsError('INVALID_INPUT', message);
@@ -56,9 +58,11 @@ export function normalizeForm(value: unknown): Form {
   if (typeof value === 'string') return { provider: value };
   if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid('请提供模型配置');
   const form = value as Form;
-  if (Object.keys(form).some(k => !['provider', 'model', 'protocol', 'baseUrl', 'apiKey'].includes(k))) {
+  if (Object.keys(form).some(k => !['provider', 'model', 'protocol', 'baseUrl', 'apiKey', 'contextMode'].includes(k))) {
     return invalid('模型配置字段无效');
   }
+  if (form.contextMode !== undefined && form.contextMode !== 'task' && form.contextMode !== 'persona' &&
+      form.contextMode !== 'materials') invalid('请选择有效的人格注入范围');
   return form;
 }
 

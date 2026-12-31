@@ -8,6 +8,9 @@ import time
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+from client.webhost import settings
+from client.webhost.panel_assets import PanelAssets
+
 
 class ClientState:
     def __init__(self, admin_url: str, token_file: str, data_dir: str, server: "ThreadingHTTPServer") -> None:
@@ -21,6 +24,7 @@ class ClientState:
         self.stopping = threading.Event()
         self.lock = threading.Lock()
         self.executor = None
+        self.panel_assets = PanelAssets(settings.WEB_ROOT)
 
     def token(self) -> str | None:
         try:

@@ -5,7 +5,7 @@ import { localModel, localTextInstalled } from '../brain/local-text.js';
 import { effectivePublishMode } from '../publishing/publish-policy.js';
 import type { RuntimeContext } from './bootstrap.js';
 import type { RuntimeStatus } from './contracts.js';
-import { decisionContext, iso } from './policy.js';
+import { decisionContext, iso, resolveAccountId } from './policy.js';
 
 function desktopWechatConnection(desktop: AdapterHealth, session: WechatClientStatus | null): AdapterHealth {
   if (desktop.status !== 'ok') {
@@ -42,17 +42,48 @@ function imageReadiness(capabilities: readonly ImageProviderCapabilities[]): Ada
   return { status: 'unavailable', message: '当前没有可用的配图通道', details };
 }
 
-export async function health(ctx: RuntimeContext): Promise<import('../domain/types.js').HealthSnapshot> {
+const pendingImages = new WeakMap<RuntimeContext, Promise<readonly ImageProviderCapabilities[]>>();
+
+async function panelImages(ctx: RuntimeContext): Promise<AdapterHealth> {
+  let pending = pendingImages.get(ctx);
+  if (!pending) {
+    pending = ctx.deps.image.listCapabilities().catch(() => []).finally(() => pendingImages.delete(ctx));
+    pendingImages.set(ctx, pending);
+  }
+  // Only bound the UI wait. Generation still checks provider readiness before use.
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const slow = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 400); });
+    const result = await Promise.race([pending, slow]);
+    return result === null ? { status: 'degraded', message: '正在检测配图服务，稍后刷新可查看结果' }
+      : imageReadiness(result);
+  } finally { clearTimeout(timer); }
+}
+
+function desktopObservation(ctx: RuntimeContext) {
+  return ctx.deps.config.desktopExecutor.enabled ? ctx.deps.desktop.status().catch(() => null) : Promise.resolve(null);
+}
+
+// One observation per panel request. Execution and publishing always recheck independently.
+export async function workspace(ctx: RuntimeContext) {
+  const desktop = desktopObservation(ctx);
+  const [readiness, current] = await Promise.all([
+    health(ctx, desktop), status(ctx, undefined, resolveAccountId(ctx, desktop)),
+  ]);
+  return { health: readiness, status: current };
+}
+
+export async function health(ctx: RuntimeContext, desktopStatus = desktopObservation(ctx)): Promise<import('../domain/types.js').HealthSnapshot> {
   const creative = ctx.thinking.creativeStatus();
-  const [reviewHealth, imageCaps, desktopHealth, desktopSession, wechatHealth] = await Promise.all([
+  const [reviewHealth, images, desktopHealth, desktopSession, wechatHealth] = await Promise.all([
     ctx.thinking.selected() === 'local'
       ? localTextInstalled()
         ? { status: 'ok' as const, message: '本地文字创作与审核：' + localModel }
         : { status: 'unavailable' as const, message: '本地模型文件缺失，请重新安装或切换模型' }
       : ctx.deps.llm.checkCapabilities(),
-    ctx.deps.image.listCapabilities().catch(() => []),
+    panelImages(ctx),
     ctx.deps.desktop.health().catch(() => null),
-    ctx.deps.config.desktopExecutor.enabled ? ctx.deps.desktop.status().catch(() => null) : null,
+    desktopStatus,
     ctx.deps.wechat?.checkHealth().catch((): AdapterHealth => ({ status: 'unavailable', message: 'WeChatAgent 健康检查失败' }))
       ?? { status: 'not_configured' as const, message: '未启用 WeChatAgent 适配器' },
   ]);
@@ -104,7 +135,6 @@ export async function health(ctx: RuntimeContext): Promise<import('../domain/typ
       lastSyncedAt: lastChatSync,
     },
   };
-  const images = imageReadiness(imageCaps);
   const okStatus =
     !ctx.control.killSwitch &&
     (llmHealth.status === 'ok' || llmHealth.status === 'degraded') &&
@@ -130,7 +160,8 @@ export async function health(ctx: RuntimeContext): Promise<import('../domain/typ
   };
 }
 
-export async function status(ctx: RuntimeContext, taskId?: string): Promise<RuntimeStatus> {
+export async function status(ctx: RuntimeContext, taskId?: string,
+  account?: Promise<string | null>): Promise<RuntimeStatus> {
   const task = taskId === undefined ? null : ctx.deps.store.requireTask(taskId);
   return {
     control: {
@@ -142,7 +173,7 @@ export async function status(ctx: RuntimeContext, taskId?: string): Promise<Runt
       scheduleEnabled: ctx.api.scheduleView().scheduleEnabled,
       ownerChannel: ctx.deps.ownerChannel.name,
     },
-    accountId: await ctx.api.resolveAccountId(),
+    accountId: await (account ?? ctx.api.resolveAccountId()),
     task,
     attempts: task === null ? [] : ctx.deps.store.listAttemptsForTask(task.taskId),
     approvals: task === null ? [] : ctx.deps.store.listApprovalsForTask(task.taskId),

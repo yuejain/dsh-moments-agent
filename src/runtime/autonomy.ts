@@ -93,8 +93,13 @@ export async function runAutonomousCycle(ctx: RuntimeContext): Promise<{ created
     if (!reviewed.passed) {
       return { created: false, reason: `草稿审核未通过：${reviewed.notes[0] ?? ''}` };
     }
-    if (ctx.deps.config.publishMode === 'APPROVAL_REQUIRED') await ctx.api.requestApproval(taskId);
-    return { created: true, reason: '已创作并提交审批', taskId };
+    const mode = ctx.deps.config.publishMode;
+    if (mode === 'APPROVAL_REQUIRED') {
+      await ctx.api.requestApproval(taskId);
+      return { created: true, reason: '已创作并提交审批', taskId };
+    }
+    const reason = mode === 'PREPARE_ONLY' ? '草稿已审核通过，当前仅准备不发表' : '草稿已审核通过，尚未发表';
+    return { created: true, reason, taskId };
   } catch (error) {
     ctx.deps.store.appendAudit({
       at: iso(ctx),

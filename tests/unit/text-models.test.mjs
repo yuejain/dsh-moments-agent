@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { withDraftCredentials } from '../../dist/brain/text-credentials.js';
 import { ThinkingApi } from '../../dist/brain/thinking-api.js';
 
 function make(settings = new Map(), env = {}) {
@@ -90,9 +91,14 @@ test('Windows vault round trip keeps the API key encrypted, scoped and replaceab
     assert.equal(transmitted.length,1);
     assert.equal(transmitted[0][1],'Bearer '+key);
     const next = randomUUID();
-    await service.select({...form,apiKey:next});
-    await service.probe('custom',signal);
-    assert.equal(transmitted[1][1],'Bearer '+next);
+    await withDraftCredentials(async () => {
+      await service.complete('custom', { ...request, purpose: 'idea' });
+      await service.select({ ...form, apiKey: next });
+      await service.complete('custom', request);
+      await assert.rejects(service.probe({ ...form, baseUrl: 'https://other.example.org/v1' }, signal));
+    });
+    assert.equal(transmitted[1][1], 'Bearer ' + key);
+    assert.equal(transmitted[2][1], 'Bearer ' + next);
     await service.select('dsh');
     service.forget('custom');
     await assert.rejects(service.select('custom'));

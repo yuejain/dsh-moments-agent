@@ -39,6 +39,8 @@ export interface LlmMessage {
 
 export interface LlmRequest {
   readonly creativePrompt?: string;
+  /** Snapshot of the author's SOUL, separate from host instructions and private context. */
+  readonly creativeSoul?: string;
   readonly system?: string;
   readonly messages: readonly LlmMessage[];
   readonly temperature?: number;
@@ -48,6 +50,7 @@ export interface LlmRequest {
 }
 
 export interface LlmResponse {
+  readonly personaInjected?: boolean;
   readonly text: string;
   readonly model: string;
   readonly provider: string;

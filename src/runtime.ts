@@ -45,7 +45,8 @@ import {
 import type { RuntimeDeps, RuntimeStatus } from './runtime/contracts.js';
 import { assetBytes, composeAndReview, generateDraftWorkflow, reviewTask } from './runtime/draft-workflow.js';
 import { composeDraft, reviewDraft } from './runtime/drafts.js';
-import { health, status } from './runtime/health.js';
+import { withDraftCredentials } from './brain/text-credentials.js';
+import { health, status, workspace } from './runtime/health.js';
 import { createIdea } from './runtime/ideas.js';
 import { importImage, scanImageImports, selectImages } from './runtime/image-imports.js';
 import { generateImageTask } from './runtime/image-tasks.js';
@@ -61,7 +62,7 @@ import {
   updateWritingSkills,
   writingSkillsView,
 } from './runtime/preferences.js';
-import { decideApproval, publish, requestApproval, taskDetail, taskSummary } from './runtime/publishing.js';
+import { decideApproval, publish, requestApproval, taskDetail } from './runtime/publishing.js';
 import type { MomentsStore } from './storage/store.js';
 
 export class MomentsRuntime {
@@ -154,6 +155,11 @@ export class MomentsRuntime {
 
   health(): Promise<import('./domain/types.js').HealthSnapshot> {
     return health(this.context);
+  }
+
+  async workspace() {
+    const snapshot = await workspace(this.context);
+    return { ...snapshot, tasks: await this.listTaskSummaries() };
   }
 
   status(taskId?: string): Promise<RuntimeStatus> {
@@ -299,7 +305,7 @@ export class MomentsRuntime {
   /** 管理客户端使用：任务列表摘要（含最新草稿、审批与尝试）。 */
   async listTaskSummaries(limit = 100): Promise<unknown[]> {
     const tasks = this.context.deps.store.listTasks(undefined, limit);
-    return tasks.map((task) => taskSummary(this.context, task));
+    return this.context.deps.store.taskSummaries(tasks);
   }
 
   /** 管理客户端使用：任务详情（含图片任务、草稿版本与审计）。 */
@@ -318,7 +324,7 @@ export class MomentsRuntime {
     motivation?: string;
     imagePrompt?: string;
   }): Promise<Record<string, unknown>> {
-    return generateDraftWorkflow(this.context, input);
+    return withDraftCredentials(() => generateDraftWorkflow(this.context, input));
   }
 
   composeAndReview(taskId: string, options: { tone?: string; feedback?: string; } = {}): Promise<Record<string, unknown>> {
@@ -379,7 +385,7 @@ export class MomentsRuntime {
   }
 
   autonomousCycle(): Promise<{ created: boolean; reason: string; taskId?: string; }> {
-    return autonomousCycle(this.context);
+    return withDraftCredentials(() => autonomousCycle(this.context));
   }
 
 

@@ -67,7 +67,7 @@ class GeometryPublish:
                     confirm_editor(frame_ocr, (width, height, rows), targets, expected,
                                    getattr(self, '_quiet_assets', ()))
                     baseline = getattr(self, '_quiet_before_editor', '')
-                    if not baseline or normalize_ocr_text(expected) in baseline:
+                    if not baseline or normalize_ocr_text(expected).replace('\n', '') in baseline.replace('\n', ''):
                         raise ExecutorError('CONTENT_CHANGED', '发表前列表已含同文或缺少基线，无法区分新动态')
             target = targets.get("publish")
             point = detect_publish_button_rgb(width, height, rows) if self._verified_layout() else None

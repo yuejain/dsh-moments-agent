@@ -1,3 +1,4 @@
+import type { WechatClientStatus } from '../adapters/types.js';
 import { todayThreshold, type DecisionContext } from '../brain/decision-engine.js';
 import { MomentsError } from '../domain/result.js';
 import type { RuntimeContext } from './bootstrap.js';
@@ -23,11 +24,12 @@ export function iso(ctx: RuntimeContext): string {
 }
 
 /** 桌面直接核验优先；历史 Reader 部署可提供账号上下文。发表前仍会实时复核。 */
-export async function resolveAccountId(ctx: RuntimeContext): Promise<string | null> {
+export async function resolveAccountId(ctx: RuntimeContext,
+  observation?: Promise<WechatClientStatus | null>): Promise<string | null> {
   if (ctx.deps.config.desktopExecutor.enabled) {
     try {
-      const status = await ctx.deps.desktop.status();
-      if (status.loggedIn && status.accountId !== null) return status.accountId;
+      const status = await (observation ?? ctx.deps.desktop.status());
+      if (status?.loggedIn && status.accountId !== null) return status.accountId;
     } catch {
       // 桌面执行器未连接时仍可创作草稿。
     }

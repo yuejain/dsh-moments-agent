@@ -137,6 +137,10 @@ export async function routeAdminRequest(
     sendJson(response, 200, { ok: true, data: runtime.purgeChatConversation(conversationKey) });
     return;
   }
+  if (method === 'GET' && pathname === '/api/workspace') {
+    sendJson(response, 200, { ok: true, data: await runtime.workspace() });
+    return;
+  }
   if (method === 'GET' && pathname === '/api/health') {
     sendJson(response, 200, { ok: true, data: await runtime.health() });
     return;

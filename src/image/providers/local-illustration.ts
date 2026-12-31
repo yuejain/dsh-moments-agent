@@ -1,10 +1,10 @@
-import sharp from 'sharp';
 import type {
   ImageGenerationRequest,
   ImageGenerationResult,
   ImageProvider,
   ImageProviderCapabilities,
 } from '../../adapters/types.js';
+import { checkIllustrationCodec } from './illustration-probe.js';
 import { identifyScene, renderScene, SCENE_NAMES } from './illustration-scenes.js';
 
 const provider = 'local-illustration';
@@ -28,8 +28,12 @@ export class LocalIllustrationProvider implements ImageProvider {
   private readonly running = new Map<string, AbortController>();
   private readonly recent = new Map<string, ImageGenerationResult>();
 
+  private codec?: Promise<boolean>;
+
   async checkCapabilities(): Promise<ImageProviderCapabilities> {
-    const available = sharp.format.svg.input.buffer && sharp.format.png.output.buffer;
+    this.codec ??= checkIllustrationCodec().catch(() => false);
+    const available = await this.codec;
+    if (!available) this.codec = undefined;
     return {
       available, provider: this.id, requiresUserAction: false, supportsEdit: false, supportsGeneration: available,
       reasons: available ? [] : ['本地插画需要 sharp 的 SVG 解码和 PNG 编码能力'],
@@ -54,6 +58,7 @@ export class LocalIllustrationProvider implements ImageProvider {
     try {
       if (cancelled()) return stopped;
       const svg = renderScene(scene, request.prompt, size.width, size.height);
+      const { default: sharp } = await import('sharp');
       const bytes = await sharp(svg).png().toBuffer();
       if (cancelled()) return stopped;
       const result: ImageGenerationResult = {

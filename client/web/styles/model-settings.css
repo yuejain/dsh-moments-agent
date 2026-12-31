@@ -5,7 +5,7 @@
 .model-fields { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 13px 18px; }
 .model-field { min-width: 0; }
 .model-built-in .model-field:first-child { grid-column: 1 / -1; }
-.model-field:has(#text-key), .model-field:has(#text-model-id), .model-field:has(#text-url), .model-key-info,
+.model-field:has(#text-context), .model-field:has(#text-key), .model-field:has(#text-model-id), .model-field:has(#text-url), .model-key-info,
 .model-fields:has(#text-provider option:checked[value="custom"]) .model-field:has(#text-model) { grid-column: 1 / -1; }
 .model-input { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .model-input .btn { flex-shrink: 0; min-height: 38px; }

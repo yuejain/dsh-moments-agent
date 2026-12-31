@@ -141,6 +141,7 @@ class HttpTransport(BaseHTTPRequestHandler):
             else:
                 self._send_error_json(404, "文件不存在")
                 return
+        target = self.state.panel_assets.resolve(target)
         try:
             data = target.read_bytes()
         except OSError:

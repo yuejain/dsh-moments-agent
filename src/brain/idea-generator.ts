@@ -131,6 +131,7 @@ export class IdeaGenerator {
     const system = buildSystemPrompt(persona, instruction);
     const response = await this.llm.complete({
       system,
+      creativeSoul: persona.soul,
       creativePrompt: [brief, ownerTopics && wrapUntrusted('owner-topics', ownerTopics)].filter(Boolean).join('\n'),
       messages: [{ role: 'user', content: '请给出本轮候选主题 JSON。' }],
       purpose: 'idea',

@@ -8,9 +8,26 @@ class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body, timeout = 20000, headers = {} } = {}) {
+// Share only in-flight reads. Clear on both sides of a write so read-back stays fresh.
+const reads = new Map();
+function request(path, options = {}) {
+  if ((options.method || 'GET') !== 'GET') {
+    reads.clear();
+    return send(path, options).finally(() => reads.clear());
+  }
+  if (options.headers) return send(path, options);
+  const key = JSON.stringify([path, options.timeout]);
+  if (reads.has(key)) return reads.get(key);
+  const pending = send(path, options).finally(() => {
+    if (reads.get(key) === pending) reads.delete(key);
+  });
+  reads.set(key, pending);
+  return pending;
+}
+
+async function send(path, { method = 'GET', body, timeout = 20000, headers = {} } = {}) {
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), timeout);
+  const timer = setTimeout(() => controller.abort(), timeout);
   let response;
   let raw = '';
   try {
@@ -33,7 +50,7 @@ async function request(path, { method = 'GET', body, timeout = 20000, headers = 
     }
     throw new ApiError('NETWORK', '无法连接本地客户端服务，请确认 client/server.py 仍在运行。', { kind: 'network' });
   } finally {
-    window.clearTimeout(timer);
+    clearTimeout(timer);
   }
 
   let payload = null;
@@ -81,6 +98,7 @@ const api = {
   openData: () => request('/api/client/open-data', { method: 'POST', headers: { 'X-Requested-With': 'DSHMomentsClient' } }),
   shutdown: () => request('/api/client/shutdown', { method: 'POST', headers: { 'X-Requested-With': 'DSHMomentsClient' }, timeout: 8000 }),
 
+  workspace: () => request('/proxy/api/workspace'),
   health: () => request('/proxy/api/health'),
   status: () => request('/proxy/api/status'),
   tasks: (limit = 100) => request(`/proxy/api/tasks?limit=${encodeURIComponent(limit)}`),

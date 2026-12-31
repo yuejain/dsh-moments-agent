@@ -12,7 +12,7 @@ async function renderDashboard(token) {
   const page = $('#page');
   const hadContent = page.childElementCount > 0;
   if (!hadContent) page.appendChild(pageSkeleton('dashboard'));
-  const { errors, allFailed } = await loadCore();
+  const { errors, allFailed, readings } = await loadCore(token);
   if (token !== session.renderSeq) return;
   if (allFailed) {
     page.replaceChildren(h('div', { class: 'page' },
@@ -35,7 +35,7 @@ async function renderDashboard(token) {
     h('div', { id: 'setup-check-slot' }, buildSetupSelfCheckCard()), buildSetupErrorsCard());
   root.append(activity, operations);
   page.replaceChildren(root);
-  if (state.setup.check.status === 'idle') runSetupSelfCheck();
+  if (state.setup.check.status === 'idle') runSetupSelfCheck(readings);
 }
 
 function buildHero() {

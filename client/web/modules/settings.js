@@ -1,8 +1,6 @@
 import { $, h, pageSkeleton } from "./dom.js";
 import { api, request } from "./api.js";
-import { refreshCurrent } from "./router.js";
 import { buildErrorCard, describeError, isConnError } from "./feedback.js";
-import { loadClientInfo } from "./snapshot.js";
 import { session, state } from "./state.js";
 import { normalizeSetupData } from "./setup-progress.js";
 import { setBanner, setConnection, updateChromeData } from "./chrome.js";
@@ -18,78 +16,101 @@ import { buildDiscoveryCard } from "./discovery-settings.js";
 
 import { buildThinkingCard } from "./model-settings.js";
 
+// Each group owns its data. Hidden groups keep form state, but never start work on first paint.
+const groups = {
+  creation: ['创作与模型', {
+    model: () => request('/proxy/api/thinking-api'), persona: api.persona, writing: api.writingSkills,
+  }],
+  memory: ['社交记忆', { chat: api.chatMemory }],
+  publishing: ['发表与调度', { config: api.config, status: api.status, automation: api.automation }],
+  desktop: ['桌面执行器', { config: api.config, health: api.health, executor: api.executorInfo }],
+  local: ['本机与连接', {
+    client: api.clientInfo, localConfig: api.clientConfig, discovery: api.discovery,
+    setup: api.setupState, health: api.health,
+  }],
+};
+
+function cardsFor(key, data, pendingModel) {
+  const value = item => item?.status === 'fulfilled' ? item.value : null;
+  if (key === 'creation') {
+    if (value(data.persona)) state.persona = data.persona.value;
+    return [pendingModel || buildThinkingCard(data.model), buildPersonaCard(data.persona), buildWritingSkillsCard(data.writing)];
+  }
+  if (key === 'memory') return [buildChatMemoryCard(data.chat), buildMemoryCard()];
+  if (value(data.config)) state.config = data.config.value;
+  if (data.health) state.health = value(data.health);
+  if (key === 'publishing') {
+    // A failed read must never enable changes using a stale publish mode.
+    for (const required of [data.config, data.status]) {
+      if (required.status === 'rejected') throw required.reason;
+    }
+    state.status = data.status.value;
+    state.approvals = state.status.pendingApprovals || [];
+    return [buildPublishModeCard(), buildControlPanelCard(), buildAutonomyScheduleCard(data.automation)];
+  }
+  if (key === 'desktop') {
+    if (data.config.status === 'rejected') throw data.config.reason;
+    return [buildDesktopConnectionCard(data.executor), buildInputModeCard(data.executor)];
+  }
+  if (value(data.client)) state.client = data.client.value;
+  if (data.localConfig.status === 'rejected') throw data.localConfig.reason;
+  const cfg = data.localConfig.value;
+  state.clientConfig = cfg;
+  if (!state.clientSettingsDirty) {
+    state.settingsForm = { baseUrl: cfg.baseUrl || '', tokenFile: cfg.tokenFile || '', dataDir: cfg.dataDir || '' };
+  }
+  state.setup.available = data.setup.status === 'fulfilled';
+  state.setup.error = data.setup.reason || null;
+  if (state.setup.available || !state.setup.data) state.setup.data = normalizeSetupData(value(data.setup));
+  return [buildConnectionInfoCard(data.client), buildClientConfigCard(), buildDiscoveryCard(data.discovery),
+    buildSetupEntryCard(), buildLocalActionsCard()];
+}
+
 async function renderSettings(token) {
-  const page = $('#page');
-  if (page.childElementCount === 0) page.appendChild(pageSkeleton());
-  const results = await Promise.allSettled([
-    loadClientInfo(),
-    api.clientConfig(),
-    api.persona(),
-    api.config(),
-    api.health(),
-    api.status(),
-    api.setupState(),
-    api.automation(),
-    api.writingSkills(),
-    api.discovery(),
-    api.chatMemory(),
-    api.executorInfo(),
-    request('/proxy/api/thinking-api'),
-  ]);
   if (token !== session.renderSeq) return;
-  const [clientInfoResult, clientConfigResult, personaResult, configResult, healthResult, statusResult, setupResult, automationResult, writingSkillsResult, discoveryResult, chatMemoryResult, executorResult, thinkingResult] = results;
-  if (clientInfoResult.status === 'fulfilled') {
-    // loadClientInfo 已写入 state.client
-  }
-  if (setupResult.status === 'fulfilled') {
-    state.setup.data = normalizeSetupData(setupResult.value);
-    state.setup.available = true;
-    state.setup.error = null;
-  } else {
-    state.setup.available = false;
-    state.setup.error = setupResult.reason;
-    if (!state.setup.data) state.setup.data = normalizeSetupData(null);
-  }
-  if (clientConfigResult.status === 'fulfilled' && clientConfigResult.value) {
-    state.clientConfig = clientConfigResult.value;
-    const cfg = clientConfigResult.value;
-    if (!state.clientSettingsDirty) state.settingsForm = { baseUrl: cfg.baseUrl || '', tokenFile: cfg.tokenFile || '', dataDir: cfg.dataDir || '' };
-  }
-  if (personaResult.status === 'fulfilled' && personaResult.value) state.persona = personaResult.value;
-  if (configResult.status === 'fulfilled' && configResult.value) state.config = configResult.value;
-  if (healthResult.status === 'fulfilled' && healthResult.value) state.health = healthResult.value;
-  if (statusResult.status === 'fulfilled' && statusResult.value) state.status = statusResult.value;
-  updateChromeData();
-
-  // setup-state 失败不参与“连接异常”判断，避免可选能力失败被误报为断线
-  const errors = results.slice(0, 6).filter((item) => item.status === 'rejected').map((item) => item.reason);
-  const connError = errors.find(isConnError);
-  if (connError) { setConnection('error', describeError(connError).title); setBanner(connError); }
-  else if (errors.length > 0) { setConnection('warn', '部分数据异常'); setBanner(null); }
-  else { setConnection('ok', '已连接'); setBanner(null); }
-
-  const root = h('div', { class: 'page' });
-  if (connError) {
-    root.appendChild(buildErrorCard(connError, { onRetry: () => refreshCurrent(true), retryLabel: '重新连接' }));
-  }
-  const pendingModel = document.querySelector('#text-model-settings[data-dirty="true"]');
-  const groups = [
-    ['creation', '创作与模型', [pendingModel || buildThinkingCard(thinkingResult), buildPersonaCard(personaResult), buildWritingSkillsCard(writingSkillsResult)]],
-    ['memory', '社交记忆', [buildChatMemoryCard(chatMemoryResult), buildMemoryCard()]],
-    ['publishing', '发表与调度', [buildPublishModeCard(), buildControlPanelCard(), buildAutonomyScheduleCard(automationResult)]],
-    ['desktop', '桌面执行器', [buildDesktopConnectionCard(executorResult), buildInputModeCard(executorResult)]],
-    ['local', '本机与连接', [buildConnectionInfoCard(clientInfoResult), buildClientConfigCard(), buildDiscoveryCard(discoveryResult), buildSetupEntryCard(), buildLocalActionsCard()]],
-  ];
+  const page = $('#page');
+  const pendingModel = page.querySelector('#text-model-settings[data-dirty="true"]');
   const navigation = h('div', { class: 'settings-switcher', role: 'group', 'aria-label': '设置分区' });
   const panels = h('div', { class: 'settings-panels' });
+  const root = h('div', { class: 'page' }, navigation, panels);
+  const loads = new Map();
+
+  async function load(key, panel) {
+    const entries = Object.entries(groups[key][1]);
+    const results = await Promise.allSettled(entries.map(([, read]) => read()));
+    if (!root.isConnected || state.exited) return;
+    const data = Object.fromEntries(entries.map(([name], i) => [name, results[i]]));
+    const errors = results.filter(item => item.status === 'rejected').map(item => item.reason);
+    if (state.settingsGroup === key) {
+      const connection = errors.find(isConnError);
+      setBanner(connection || null);
+      if (connection) setConnection('error', describeError(connection).title);
+      else if (errors.length) setConnection('warn', '部分数据异常');
+      else setConnection('ok', '已连接');
+    }
+    const cards = cardsFor(key, data, pendingModel);
+    updateChromeData();
+    panel.replaceChildren(...cards);
+  }
+
   function selectGroup(key) {
     state.settingsGroup = key;
     for (const item of navigation.children) {
       item.setAttribute('aria-pressed', String(item.dataset.groupButton === key));
     }
     for (const panel of panels.children) panel.hidden = panel.dataset.settingsGroup !== key;
+    if (!loads.has(key)) {
+      const panel = panels.querySelector('#settings-' + key);
+      panel.replaceChildren(pageSkeleton());
+      const retry = () => { loads.delete(key); selectGroup(key); };
+      loads.set(key, load(key, panel).catch(error => {
+        if (root.isConnected) panel.replaceChildren(buildErrorCard(error, { onRetry: retry }));
+      }));
+    }
+    return loads.get(key);
   }
-  for (const [key, label, cards] of groups) {
+
+  for (const [key, [label]] of Object.entries(groups)) {
     const id = 'settings-' + key;
     navigation.appendChild(h('button', {
       class: 'settings-choice', type: 'button', 'data-group-button': key, 'aria-controls': id,
@@ -97,11 +118,10 @@ async function renderSettings(token) {
     }, label));
     panels.appendChild(h('section', {
       class: 'settings-group', id, 'data-settings-group': key, 'aria-label': label,
-    }, cards));
+    }));
   }
-  selectGroup(state.settingsGroup || 'creation');
-  root.append(navigation, panels);
   page.replaceChildren(root);
+  await selectGroup(Object.hasOwn(groups, state.settingsGroup) ? state.settingsGroup : 'creation');
 }
 
 export { renderSettings };

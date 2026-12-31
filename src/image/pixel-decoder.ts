@@ -1,4 +1,3 @@
-import sharp from 'sharp';
 import { MomentsError } from '../domain/result.js';
 import { detectImageSignature } from './image-processor.js';
 
@@ -10,6 +9,7 @@ export async function decodeImage(bytes: Uint8Array): Promise<{
 }> {
   if (detectImageSignature(bytes) === null) throw new MomentsError('IMAGE_INVALID', '不支持的图片格式');
   try {
+    const { default: sharp } = await import('sharp');
     const decoder = sharp(bytes, { failOn: 'warning', limitInputPixels: MAX_PIXELS });
     const metadata = await decoder.metadata();
     if ((metadata.pages ?? 1) > 1) {

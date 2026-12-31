@@ -1,5 +1,5 @@
 import { $, h, icon } from "./dom.js";
-import { state } from "./state.js";
+import { session, state } from "./state.js";
 import { api } from "./api.js";
 import { updateChromeData } from "./chrome.js";
 import { describeError, isConnError, toast } from "./feedback.js";
@@ -13,24 +13,31 @@ function renderSetupCheckSlot() {
   host.replaceChildren(buildSetupSelfCheckCard());
 }
 
-async function runSetupSelfCheck() {
+async function runSetupSelfCheck(readings = null) {
   const check = state.setup.check;
   if (check.status === 'loading') return;
   check.status = 'loading';
   check.error = null;
   renderSetupCheckSlot();
-  const results = await Promise.allSettled([api.clientInfo(), api.health(), api.status(), api.config(), api.executorInfo()]);
+  const token = session.renderSeq;
+  const use = (item, read) => item?.status === 'fulfilled' ? item.value : read();
+  const results = await Promise.allSettled([
+    readings?.health && state.client ? state.client : api.clientInfo(),
+    use(readings?.health, api.health), use(readings?.status, api.status), api.config(), api.executorInfo(),
+  ]);
   const [infoRes, healthRes, statusRes, configRes, executorRes] = results;
   const errors = results.filter((item) => item.status === 'rejected').map((item) => item.reason);
   const info = infoRes.status === 'fulfilled' ? infoRes.value : null;
   const health = healthRes.status === 'fulfilled' ? healthRes.value : null;
   const status = statusRes.status === 'fulfilled' ? statusRes.value : null;
   const config = configRes.status === 'fulfilled' ? configRes.value : null;
-  if (info) state.client = info;
-  if (health) state.health = health;
-  if (status) state.status = status;
-  if (config) state.config = config;
-  updateChromeData();
+  if (token === session.renderSeq) {
+    if (info) state.client = info;
+    if (health && !readings?.health) state.health = health;
+    if (status && !readings?.status) state.status = status;
+    if (config) state.config = config;
+    updateChromeData();
+  }
   check.status = 'ready';
   check.at = Date.now();
   check.error = errors.find(isConnError) || null;
@@ -190,7 +197,7 @@ function buildSetupSelfCheckCard() {
   }
   const rerun = h('button', { class: 'btn btn-ghost btn-sm', type: 'button', disabled: check.status === 'loading' },
     check.status === 'loading' ? h('span', { class: 'spinner' }) : icon('refresh', 14), '重新检测');
-  rerun.addEventListener('click', runSetupSelfCheck);
+  rerun.addEventListener('click', () => runSetupSelfCheck());
   headActions.appendChild(rerun);
   card.appendChild(h('div', { class: 'card-head' },
     h('div', {}, h('h3', { class: 'card-title' }, icon('shield'), '环境自检'), h('p', { class: 'card-sub' }, '检查插件、账号和执行器状态')),

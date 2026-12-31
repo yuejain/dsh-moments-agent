@@ -1,6 +1,6 @@
 import type { ApprovalService } from '../approval/approval-service.js';
 import { MomentsError } from '../domain/result.js';
-import type { ApprovalRequestView, TaskRecord } from '../domain/types.js';
+import type { ApprovalRequestView } from '../domain/types.js';
 import type { Publisher } from '../publishing/publisher.js';
 import { redactSecrets } from '../security/redaction.js';
 import type { MomentsStore } from '../storage/store.js';
@@ -55,36 +55,10 @@ export async function publish(ctx: RuntimeContext, taskId: string, approvalId?: 
   return ctx.publisher.publish(taskId, approvalId ?? null, 'owner');
 }
 
-export function taskSummary(ctx: RuntimeContext, task: TaskRecord): Record<string, unknown> {
-  const idea = ctx.deps.store.getIdeaByTask(task.taskId) ?? null;
-  const draft = ctx.deps.store.getCurrentDraftForTask(task.taskId) ?? null;
-  const assets = ctx.deps.store.listTaskAssets(task.taskId);
-  const approvals = ctx.deps.store.listApprovalsForTask(task.taskId);
-  const attempts = ctx.deps.store.listAttemptsForTask(task.taskId);
-  return {
-    task,
-    idea,
-    draft,
-    assets: assets.map((asset) => ({
-      assetId: asset.assetId,
-      sha256: asset.sha256,
-      mime: asset.mime,
-      width: asset.width,
-      height: asset.height,
-      source: asset.source,
-      license: asset.license,
-    })),
-    approval: approvals[0] ?? null,
-    approvals,
-    attempts,
-    attempt: attempts[attempts.length - 1] ?? null,
-  };
-}
-
 /** 管理客户端使用：任务详情（含图片任务、草稿版本与审计）。 */
 export async function taskDetail(ctx: RuntimeContext, taskId: string): Promise<Record<string, unknown>> {
   const task = ctx.deps.store.requireTask(taskId);
-  const summary = taskSummary(ctx, task);
+  const summary = ctx.deps.store.taskSummaries([task])[0]!;
   let preview: unknown = null;
   try {
     preview = ctx.deps.store.buildPreview(taskId);
@@ -95,7 +69,7 @@ export async function taskDetail(ctx: RuntimeContext, taskId: string): Promise<R
     ...summary,
     preview,
     imageTasks: ctx.deps.store.listImageTasksByTask(taskId),
-    draftVersions: summary.draft === null ? [] : ctx.deps.store.listDraftVersions((summary.draft as { draftId: string; }).draftId),
+    draftVersions: summary.draft === null ? [] : ctx.deps.store.listDraftVersions(summary.draft.draftId),
     audit: ctx.deps.store.listAudit({ taskId, limit: 100 }),
   };
 }

@@ -206,10 +206,10 @@ class GeometryWechatDriver(GeometryWindow, GeometryEvidence, GeometryEditor, Geo
         return [process for process in self._locator.list_processes() if process.name.lower() in exe_lower]
 
     def _quiet_mode_supported(self, version):
-        from .executor_protocol import SUBMIT_MODES
+        from .executor_protocol import QUIET_SUBMIT_VERSIONS, SUBMIT_MODES
         if version not in QUIET_PREPARE_VERSIONS or self._config.mode == "PREPARE_ONLY":
             return True
-        return (version == "4.2.1.11" and self._config.trusted_account_source == "local"
+        return (version in QUIET_SUBMIT_VERSIONS and self._config.trusted_account_source == "local"
                 and self._config.mode in SUBMIT_MODES)
 
     def get_status(self, timeout: float | None = None) -> WechatStatus:

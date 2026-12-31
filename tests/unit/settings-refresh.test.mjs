@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { settingsEqual, saveAndReadBack, refreshCurrent } from '../../client/web/modules/router.js';
-import { ApiError, request } from '../../client/web/modules/api.js';
+import { request } from '../../client/web/modules/api.js';
 import vm from 'node:vm';
 
 const refreshCode = refreshCurrent.toString();
@@ -61,15 +61,14 @@ test('刷新失败后释放刷新锁，后续可重试', async () => {
   assert.equal(sandbox.applying,false);
 });
 
-test('请求超时覆盖响应正文读取，不能永久卡住刷新', async () => {
-  const sandbox={AbortController,window:{setTimeout,clearTimeout},fetch:async(_url,{signal})=>({
-    status:200,ok:true,text:()=>new Promise((_resolve,reject)=>signal.addEventListener('abort',()=>{
-      const error=new Error('aborted');error.name='AbortError';reject(error);
-    }))})};
-  vm.createContext(sandbox);vm.runInContext(ApiError.toString()+'\n'+request.toString()+'\nthis.call=request;',sandbox);
-  const result=await Promise.race([sandbox.call('/api/test',{timeout:5}).catch(e=>e.code),
-    new Promise(r=>setTimeout(()=>r('BODY_TIMEOUT_MISSING'),60))]);
-  assert.equal(result,'TIMEOUT');
+test('请求超时覆盖响应正文读取，不能永久卡住刷新', { timeout: 1000 }, async t => {
+  t.mock.method(globalThis, 'fetch', async (_url, { signal }) => ({
+    status: 200, ok: true,
+    text: () => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }),
+  }));
+  await assert.rejects(request('/api/test', { timeout: 5 }), { code: 'TIMEOUT' });
 });
 
 test('保存必须读回匹配值，不一致时失败且释放写入锁', async () => {

@@ -3,6 +3,7 @@
  */
 
 import { mkdirSync } from 'node:fs';
+import { readTaskSummaries } from './repositories/task-summaries.js';
 import path from 'node:path';
 import type {
   ApprovalRecord,
@@ -180,6 +181,10 @@ export class MomentsStore {
 
   requireTask(taskId: string): TaskRecord {
     return requireTask(this.context, taskId);
+  }
+
+  taskSummaries(tasks: readonly TaskRecord[]) {
+    return readTaskSummaries(this.context, tasks);
   }
 
   listTasks(states?: readonly MomentState[], limit = 50): TaskRecord[] {

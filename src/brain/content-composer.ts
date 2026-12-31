@@ -8,6 +8,7 @@ import { extractJsonObject, wrapUntrusted } from '../security/prompt-injection.j
 import { excerpt, redactSecrets } from '../security/redaction.js';
 import type { LlmClient, Logger } from '../adapters/types.js';
 import { buildSystemPrompt, type PersonaDocument } from './persona.js';
+import { copiesPersona } from './external-prompt.js';
 import type { IdeaCandidate } from './idea-generator.js';
 
 export interface ComposeInput {
@@ -85,6 +86,7 @@ export class ContentComposer {
 
     const response = await this.llm.complete({
       system: buildSystemPrompt(persona, instruction),
+      creativeSoul: persona.soul,
       creativePrompt: [
         '写一条自然、具体的中文朋友圈。最多 ' + this.options.maxTextLength + ' 字。',
         '只据给定主题与依据写作，不虚构亲身经历、地点或人物，不含私人信息。',
@@ -117,6 +119,9 @@ export class ContentComposer {
       throw new MomentsError('LLM_INVALID_OUTPUT', `模型文案超过 ${this.options.maxTextLength} 字上限`, {
         details: { length: text.length },
       });
+    }
+    if (response.personaInjected && copiesPersona(text, persona.soul)) {
+      throw new MomentsError('LLM_INVALID_OUTPUT', '正文疑似照抄人格设定，已停止生成。请精简表达设定后重新创作。');
     }
     return { text, tone, rawModelText: response.text };
   }

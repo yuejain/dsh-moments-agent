@@ -9,9 +9,12 @@ import { setBanner, setConnection } from "./chrome.js";
 function buildMemoryCard() {
   const output = h('div', { class: 'persona-pre' }, '点击刷新查看已保存的记忆。');
   const kind = h('select', { class: 'select', 'aria-label': '记忆类型' },
-    ...Object.entries({persona:'人格偏好',episodic:'经历与反馈',semantic:'已核实的知识',operational:'运行记录'})
+    ...Object.entries({persona:'人格偏好',material:'授权素材',episodic:'经历与反馈',semantic:'已核实的知识',operational:'运行记录'})
       .map(([value,label]) => h('option', { value }, label)));
   const key = h('input', { class: 'input', placeholder: '记忆名称', 'aria-label': '记忆名称', maxLength: 120 });
+  const sharing = h('p', { class: 'field-help' }, '选用「人格与授权素材」的接口可收到最近 6 条授权素材的名称和内容。请只填写愿意分享的内容。');
+  sharing.hidden = true;
+  kind.onchange = () => { sharing.hidden = kind.value !== 'material'; };
   const value = h('textarea', { class: 'textarea', placeholder: '明确授权保存的观点或偏好', 'aria-label': '记忆内容', rows: 4, maxLength: 2000 });
   const action = (label, fn) => {
     const button = h('button', { type: 'button', class: 'btn btn-outline btn-sm' }, label);
@@ -25,7 +28,7 @@ function buildMemoryCard() {
   const refresh = async () => {
     const memories = await request('/proxy/api/memories');
     output.replaceChildren(...memories.filter((memory) => memory.kind !== 'operational').map((memory) =>
-      h('div', { class: 'field' }, h('strong', {}, memory.key), h('p', {}, memory.value),
+      h('div', { class: 'field' }, h('strong', {}, (memory.kind === 'material' ? '授权素材 · ' : '') + memory.key), h('p', {}, memory.value),
         action('删除这条记忆', async () => {
           await request('/proxy/api/memories/' + encodeURIComponent(memory.memoryId), { method: 'DELETE' });
           await refresh();
@@ -36,7 +39,7 @@ function buildMemoryCard() {
   return h('section', { class: 'card' },
     h('div', { class: 'card-head' }, h('h3', { class: 'card-title' }, '长期记忆')),
     h('div', { class: 'card-body' },
-      action('刷新', refresh), output, field('记忆类型', kind), field('记忆名称', key), field('记忆内容', value),
+      action('刷新', refresh), output, field('记忆类型', kind), sharing, field('记忆名称', key), field('记忆内容', value),
       action('保存记忆', async () => {
         await request('/proxy/api/memories', { method: 'POST', body: { kind: kind.value, key: key.value, value: value.value } });
         await refresh();

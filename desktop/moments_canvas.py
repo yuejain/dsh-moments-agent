@@ -8,6 +8,58 @@ from .wechat4_geometry import _is_publish_green
 
 _CAMERA_WHITE = 254
 
+# 4.2.2 has a thin, antialiased white outline over the feed cover.
+_LIGHT_INK = 240
+_OUTLINE_LIGHT = (
+    '.........######.........',
+    '.......##########.......',
+    '.......#........#.......',
+    '......#..........#......',
+    '.######..........######.',
+    '##....................##',
+    '##....................##',
+    '##.......######.......##',
+    '##......###..###......##',
+    '##......#......#......##',
+    '##.....##......##.....##',
+    '##.....##......##.....##',
+    '##.....##......##.....##',
+    '##......##....##......##',
+    '##.......######.......##',
+    '##....................##',
+    '##....................##',
+    '##....................##',
+    '.######################.',
+    '..####################..',
+)
+
+_POPOUT_LIGHT = (
+    '.......#################',
+    '......###.............##',
+    '......##...............#',
+    '......#................#',
+    '......#................#',
+    '......#................#',
+    '......#................#',
+    '......#................#',
+    '......#................#',
+    '......#................#',
+    '......#................#',
+    '......#................#',
+    '##....#................#',
+    '#.....#................#',
+    '#.....##...............#',
+    '#.....##..............##',
+    '#.....####...........###',
+    '#......################.',
+    '#.......................',
+    '#.......................',
+    '#.......................',
+    '#..........#............',
+    '###.......##............',
+    '############............',
+)
+
 _CAMERA = (
     '........########........', '.......##########.......',
     '......############......', '.....##############.....',
@@ -108,6 +160,13 @@ def find_camera(width, height, rows, *, independent=False):
             toolbar_regions.append(region)
     candidates.extend(_camera_candidates(width, height, rows, toolbar_regions, (_OUTLINE_CAMERA,),
                                          lambda rgb: max(rgb) < 160))
+    if not candidates:
+        # Independent 4.2.2 windows place the camera beside the title bar controls.
+        light_regions = [(.55, .005, .98, .20), regions[1]] if independent else regions
+        candidates = _camera_candidates(width, height, rows, light_regions, (_OUTLINE_LIGHT,),
+                                        lambda rgb: min(rgb) > _LIGHT_INK)
+        for candidate in candidates:
+            candidate['lightOutline'] = True
     return candidates[0] if len(candidates) == 1 else None
 
 
@@ -158,10 +217,12 @@ def find_popout(width, height, rows, camera):
     top = max(0, camera['y'] - size)
     bottom = min(height, camera['y'] + size + 1)
     # Match both disconnected outlines, including the clear gap between them.
-    binary = [bytes(min(row[x*3:x*3+3]) > _CAMERA_WHITE for x in range(left, right))
+    light = camera.get('lightOutline', False)
+    threshold = _LIGHT_INK if light else _CAMERA_WHITE
+    binary = [bytes(min(row[x*3:x*3+3]) > threshold for x in range(left, right))
               for row in rows[top:bottom]]
     matches = []
-    for glyph in (_POPOUT, _POPOUT_42111):
+    for glyph in ((_POPOUT_LIGHT,) if light else (_POPOUT, _POPOUT_42111)):
         for side in range(size - 2, size + 3):
             mask = [bytes(glyph[min(23, int((y+.5)*24/side))][min(23, int((x+.5)*24/side))] == '#'
                           for x in range(side)) for y in range(side)]

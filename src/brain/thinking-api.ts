@@ -2,6 +2,7 @@ import { completeLocal, localModel, localTextInstalled } from './local-text.js';
 import type { LlmRequest, LlmResponse } from '../adapters/types.js';
 import { MomentsError } from '../domain/result.js';
 import type { MomentsStore } from '../storage/store.js';
+import { externalPrompt } from './external-prompt.js';
 import { TextCredentials, seal, suppliedKey, type Saved } from './text-credentials.js';
 import { generateText, listRemoteModels, type Target } from './text-transport.js';
 import { invalid, isLocal, normalizeForm, provider, providers, resolveConnection, validModel,
@@ -9,7 +10,7 @@ import { invalid, isLocal, normalizeForm, provider, providers, resolveConnection
 
 const setting = 'thinking_api_provider';
 const slot = (id: External) => 'thinking_api_config_' + id;
-type Storage = Pick<MomentsStore, 'getSetting' | 'setSetting'> & Partial<Pick<MomentsStore, 'runInTransaction'>>;
+type Storage = Pick<MomentsStore, 'getSetting' | 'setSetting'> & Partial<Pick<MomentsStore, 'runInTransaction' | 'listMemories'>>;
 
 export class ThinkingApi {
   private readonly credentials: TextCredentials;
@@ -41,6 +42,7 @@ export class ThinkingApi {
     return {
       id, name: preset.name, keyEnv: preset.keyEnv, models: preset.models,
       baseUrl: saved.baseUrl, protocol: saved.protocol, model: saved.model, keySource: source,
+      contextMode: saved.contextMode ?? 'task',
       configured: !!saved.model && !!saved.baseUrl && (source !== 'none' || isLocal(saved.baseUrl)),
     };
   }
@@ -57,7 +59,7 @@ export class ThinkingApi {
     return id === 'local' || id === 'dsh' ? null : this.info(id);
   }
 
-  private async target(id: External, form: Form, listing = false): Promise<Target> {
+  private async target(id: External, form: Form, listing = false) {
     const saved = this.saved(id);
     const cfg = resolveConnection(id, saved, form);
     if (!listing && !validModel(cfg.model)) invalid('请选择模型或填写有效的模型 ID');
@@ -67,7 +69,10 @@ export class ThinkingApi {
       throw new MomentsError('LLM_UNAVAILABLE', same ? '请先填写此服务的 API Key' : '接口地址或协议已变更，请重新填写 API Key');
     }
     if (key.length >= 8 && (cfg.baseUrl.includes(key) || cfg.model.includes(key))) invalid('请仅在 API Key 栏输入密钥');
-    return { id, ...cfg, key };
+    const target: Target = { id, ...cfg, key };
+    // Read address, credentials and sharing scope from the same configuration snapshot.
+    const contextMode = form.contextMode ?? (same ? saved.contextMode : undefined) ?? 'task';
+    return { target, contextMode };
   }
 
   async select(value: unknown) {
@@ -78,12 +83,12 @@ export class ThinkingApi {
       const id = provider(form.provider);
       let update: Saved | undefined;
       if (id === 'dsh' || id === 'local') {
-        if (form.apiKey || form.model || form.baseUrl || form.protocol) invalid('该服务不接受额外的连接设置');
+        if (form.apiKey || form.model || form.baseUrl || form.protocol || form.contextMode) invalid('该服务不接受额外的连接设置');
         if (id === 'local' && !localTextInstalled()) throw new MomentsError('LLM_UNAVAILABLE', '请安装本机 Qwen 模型');
       } else {
-        const { model, baseUrl, protocol, key } = await this.target(id, form);
+        const { target: { model, baseUrl, protocol, key }, contextMode } = await this.target(id, form);
         const old = this.saved(id);
-        update = { model, baseUrl, protocol };
+        update = { model, baseUrl, protocol, contextMode };
         if (suppliedKey(form.apiKey)) update.sealed = await seal(id, update, key);
         else if (baseUrl === old.baseUrl && protocol === old.protocol) update.sealed = old.sealed;
       }
@@ -113,7 +118,7 @@ export class ThinkingApi {
     const form = normalizeForm(value);
     const id = provider(form.provider);
     if (id === 'dsh' || id === 'local') return invalid('此服务无需拉取模型');
-    const target = await this.target(id, form, true);
+    const { target } = await this.target(id, form, true);
     return listRemoteModels(target, AbortSignal.any([signal, AbortSignal.timeout(20000)]));
   }
 
@@ -121,7 +126,12 @@ export class ThinkingApi {
     if (id === 'local') return completeLocal(request, this.timeoutMs);
     if (!['idea', 'compose'].includes(request.purpose ?? '') || !request.creativePrompt?.trim())
       throw new MomentsError('INVALID_INPUT', '独立 API 需要明确的选题或正文请求');
-    return generateText(await this.target(id, {}), request, this.timeoutMs, this.maxTokens);
+    const { target, contextMode } = await this.target(id, {});
+    const choosing = request.purpose === 'idea';
+    const materials = choosing && contextMode === 'materials' ? this.store.listMemories?.('material', 6) : undefined;
+    const creativePrompt = externalPrompt(request.creativePrompt, request.creativeSoul, contextMode, choosing, materials);
+    const result = await generateText(target, { ...request, creativePrompt }, this.timeoutMs, this.maxTokens);
+    return creativePrompt === request.creativePrompt ? result : { ...result, personaInjected: true };
   }
 
   async probe(value: unknown, signal: AbortSignal) {
@@ -130,7 +140,7 @@ export class ThinkingApi {
     if (id === 'dsh') return invalid('请选择独立 API');
     const req: LlmRequest = { purpose: 'idea', signal, creativePrompt: 'Return only the word OK.', messages: [] };
     const result = id === 'local' ? await this.complete(id, req)
-      : await generateText(await this.target(id, form), req, Math.min(65000, this.timeoutMs), Math.min(1024, this.maxTokens));
+      : await generateText((await this.target(id, form)).target, req, Math.min(65000, this.timeoutMs), Math.min(1024, this.maxTokens));
     return { provider: result.provider, model: result.model, responded: true };
   }
 }

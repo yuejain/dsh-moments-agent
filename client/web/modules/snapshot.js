@@ -1,12 +1,28 @@
 import { api } from "./api.js";
-import { state } from "./state.js";
+import { session, state } from "./state.js";
 import { describeError, isConnError } from "./feedback.js";
 import { setBanner, setConnection, updateChromeData } from "./chrome.js";
 import { $, h, icon } from "./dom.js";
 import { refreshCurrent } from "./router.js";
 
-async function loadCore() {
-  const results = await Promise.allSettled([api.health(), api.status(), api.tasks(100), api.approvals()]);
+async function readWorkspace() {
+  try {
+    const { health, status, tasks } = await api.workspace();
+    if (health && Array.isArray(status?.pendingApprovals) && Array.isArray(tasks)) {
+      return [health, status, tasks, status.pendingApprovals].map(value => ({ status: 'fulfilled', value }));
+    }
+  } catch (error) {
+    // Older hosts have no workspace route. Preserve partial results on server failures.
+    if (error.status !== 404 && error.kind !== 'server') {
+      return Array.from({ length: 4 }, () => ({ status: 'rejected', reason: error }));
+    }
+  }
+  return Promise.allSettled([api.health(), api.status(), api.tasks(100), api.approvals()]);
+}
+
+async function loadCore(token = session.renderSeq) {
+  const results = await readWorkspace();
+  if (token !== session.renderSeq) return { stale: true };
   const errors = [];
   const failed = { health: false, status: false, tasks: false, approvals: false };
   const [healthResult, statusResult, tasksResult, approvalsResult] = results;
@@ -34,7 +50,7 @@ async function loadCore() {
   }
   updateChromeData();
   const allFailed = results.every((item) => item.status === 'rejected');
-  return { errors, failed, allFailed };
+  return { errors, failed, allFailed, readings: { health: healthResult, status: statusResult } };
 }
 
 /** 页面级刷新失败提示：明确说明可能展示的是旧数据，不隐藏错误。 */
@@ -54,6 +70,19 @@ function buildFailureNotice(errors) {
   );
 }
 
+// Deep links that only need the top bar should not load the task history.
+async function loadHeader(token) {
+  try {
+    const current = await api.status();
+    if (token !== session.renderSeq) return;
+    state.status = current;
+    if (Array.isArray(current?.pendingApprovals)) state.approvals = current.pendingApprovals;
+    updateChromeData();
+  } catch (error) {
+    if (token === session.renderSeq && isConnError(error)) setBanner(error);
+  }
+}
+
 async function loadClientInfo() {
   try {
     const info = await api.clientInfo();
@@ -61,9 +90,10 @@ async function loadClientInfo() {
     state.client = info;
     const version = $('#side-version');
     if (version) version.textContent = String(info.version || '—');
+    return info;
   } catch {
     // 客户端元信息失败不阻塞业务页面；连接状态由业务请求决定。
   }
 }
 
-export { buildFailureNotice, loadClientInfo, loadCore };
+export { buildFailureNotice, loadClientInfo, loadCore, loadHeader };

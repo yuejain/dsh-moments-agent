@@ -7,6 +7,11 @@ def _labels(result, label):
     return [line.bbox for line in result.lines if normalize_ocr_text(line.text) == label]
 
 
+def _same_body(observed, expected):
+    """OCR splits a single paragraph at the editor edge. Keep all characters and explicit paragraphs."""
+    return observed == expected or ('\n' not in expected and observed.replace('\n', '') == expected)
+
+
 def confirm_editor(result, frame, controls, expected, assets=()):
     width, height, rows = frame
     public, visibility = _labels(result, '公开'), _labels(result, '谁可以看')
@@ -41,7 +46,7 @@ def confirm_editor(result, frame, controls, expected, assets=()):
     text = '\n'.join(line.text for line in sorted(result.lines, key=lambda item: (item.bbox.y, item.bbox.x))
                      if left <= line.bbox.x and line.bbox.x + line.bbox.width <= right
                      and top <= line.bbox.y < min(menu))
-    if normalize_ocr_text(text) != normalize_ocr_text(expected):
+    if not _same_body(normalize_ocr_text(text), normalize_ocr_text(expected)):
         raise ExecutorError('CONTENT_CHANGED', '编辑面板内完整正文与审批内容不一致')
 
 
@@ -53,5 +58,17 @@ def new_feed_text(driver, result, expected):
         return False
     target = normalize_ocr_text(expected)
     before = getattr(driver, '_quiet_before_editor', '')
-    return bool(target and before and target not in before and
-                ('\n' + target + '\n') in ('\n' + normalize_ocr_text(result.text) + '\n'))
+    if not target or not before or target.replace('\n', '') in before.replace('\n', ''):
+        return False
+    # A complete sequence of lines must match, including start and end boundaries.
+    lines = normalize_ocr_text(result.text).splitlines()
+    for start, line in enumerate(lines):
+        if target.startswith(line):
+            block = line
+            for end in range(start + 1, len(lines) + 1):
+                if _same_body(block, target):
+                    return True
+                if end == len(lines) or len(block.replace('\n', '')) >= len(target):
+                    break
+                block += '\n' + lines[end]
+    return False

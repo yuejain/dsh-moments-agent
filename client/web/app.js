@@ -6,7 +6,7 @@ import { $, h } from "./modules/dom.js";
 import { updateCountdownNode } from "./modules/format.js";
 import { loadFirstRunInfo, maybeOpenFirstRunWelcome } from "./modules/first-run.js";
 import { loadSetupState } from "./modules/setup-progress.js";
-import { loadClientInfo, loadCore } from "./modules/snapshot.js";
+import { loadClientInfo, loadCore, loadHeader } from "./modules/snapshot.js";
 import { api } from "./modules/api.js";
 import { SETUP_DSH_PYTHON, SETUP_PROFILE_PATCH, SETUP_ROOT } from "./modules/setup-paths.js";
 import { SETUP_STEPS } from "./modules/setup-guide-data.js";
@@ -103,15 +103,7 @@ function startCountdownTicker() {
   }, 1000);
 }
 
-async function boot() {
-  bindGlobalEvents();
-  startCountdownTicker();
-  // run_server 首次启动会在 URL 带 ?firstrun=1（前端 hash 路由不受影响），仅作显式标记。
-  try { state.firstrun.urlMarker = new URLSearchParams(location.search).get('firstrun') === '1'; } catch { state.firstrun.urlMarker = false; }
-  // 首次启动状态与自动配置检测并行读取；接口最多等待约 5 秒后返回 pending，不阻塞页面渲染。
-  const firstRunPromise = loadFirstRunInfo();
-  const setupPromise = loadSetupState({ quiet: true });
-  await loadClientInfo();
+async function discoverGuidePaths() {
   try {
     const detected=await api.discovery();
     const pluginRoot=detected.activePlugin?.packageRoot||(detected.plugins?.length===1?detected.plugins[0].path:null);
@@ -127,14 +119,28 @@ async function boot() {
     };
     SETUP_STEPS.forEach(replaceText);
   } catch { /* Discovery is optional; the tutorial remains readable offline. */ }
-  await setupPromise;
+}
+
+async function boot() {
+  bindGlobalEvents();
+  startCountdownTicker();
+  // run_server 首次启动会在 URL 带 ?firstrun=1（前端 hash 路由不受影响），仅作显式标记。
+  try { state.firstrun.urlMarker = new URLSearchParams(location.search).get('firstrun') === '1'; } catch { state.firstrun.urlMarker = false; }
   const route = parseRoute();
-  // 非概览页也预取一次核心快照，保证顶栏账号 / 模式 / 待审批角标可用
-  if (route.name !== 'dashboard') await loadCore();
-  await applyRoute(route);
-  // 首次启动：概览页弹出「欢迎 / 自动配置」Modal（只读检测；写入必须二次确认）。
-  // 旧的全屏教程向导仅在首次启动接口不可用时兜底；直接深链到其它页面时不打断。
-  await firstRunPromise.catch(() => null);
+  // Start the visible route first. Diagnostics run independently of the initial paint.
+  const info = loadClientInfo();
+  const setup = route.name === 'setup' ? Promise.resolve() : loadSetupState({ quiet: true });
+  if (route.name === 'setup') await discoverGuidePaths();
+  if (route.name === 'compose') await loadCore();
+  if (!session.currentRoute) {
+    const shown = applyRoute(route);
+    if (['settings', 'history'].includes(route.name)) void loadHeader(session.renderSeq);
+    await shown;
+  }
+  const welcome = loadFirstRunInfo();
+  const guide = route.name === 'setup' ? null : discoverGuidePaths();
+  await Promise.allSettled([info, setup, welcome, guide]);
+  if (state.exited || session.currentRoute?.name !== 'dashboard') return;
   const firstRunShown = maybeOpenFirstRunWelcome();
   if (!firstRunShown) maybeAutoOpenSetupWizard();
 }
